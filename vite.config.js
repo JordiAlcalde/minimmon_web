@@ -24,6 +24,7 @@ function minimMonLocalSavePlugin() {
             materials: path.join(__dirname, 'public', 'imatges', 'materials'),
             productes: path.join(__dirname, 'public', 'imatges', 'productes'),
             projectes: path.join(__dirname, 'public', 'imatges', 'projectes'),
+            testing: path.join(__dirname, 'public', 'imatges', 'testing'),
           }
 
           const destDir = allowedFolders[targetFolder]

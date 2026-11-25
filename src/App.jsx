@@ -12,6 +12,7 @@ import ProjeccApp from './components/projecc/ProjeccApp';
 import PostingApp from './components/posting/PostingApp';
 import PerFerApp from './components/perfer/PerFerApp';
 import RetocApp from './components/retoc/RetocApp';
+import TestingApp from './components/testing/TestingApp';
 import NfcLandingSection from './components/NfcLandingSection';
 import ProjectModal from './components/ProjectModal';
 import LegalModal from './components/LegalModal';
@@ -159,7 +160,7 @@ export default function App() {
       if (!detectedClientSlug) {
         const reservedKeys = [
           'projecte', 'producte', 'seccio', 'producc', 'projecc', 'posting', 
-          'perfer', 'nfc', 'comanda', 'seguiment', 'lang', 'idioma'
+          'perfer', 'testing', 'nfc', 'comanda', 'seguiment', 'lang', 'idioma'
         ];
         for (const key of urlParams.keys()) {
           const k = key.toLowerCase().trim();
@@ -195,6 +196,7 @@ export default function App() {
       const isProjeccDirect = urlParams.get('projecc') !== null || seccioParam === 'projecc' || hash === '#projecc';
       const isPostingDirect = urlParams.get('posting') !== null || seccioParam === 'posting' || hash === '#posting';
       const isPerFerDirect = urlParams.get('perfer') !== null || seccioParam === 'perfer' || hash === '#perfer';
+      const isTestingDirect = urlParams.get('testing') !== null || seccioParam === 'testing' || hash === '#testing';
       const isNfcDirect = urlParams.get('nfc') !== null || seccioParam === 'nfc' || hash === '#nfc' || hash.startsWith('#nfc');
 
       // Enllaç directe a seguiment de comanda (?comanda=REF o #seguiment-REF)
@@ -218,6 +220,11 @@ export default function App() {
         }
       } else if (isPerFerDirect) {
         setActiveTab('perfer');
+        if (window.location.hash) {
+          window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        }
+      } else if (isTestingDirect) {
+        setActiveTab('testing');
         if (window.location.hash) {
           window.history.replaceState(null, '', window.location.pathname + window.location.search);
         }
@@ -317,8 +324,8 @@ export default function App() {
         {/* Texture overlay */}
         <div className="fixed inset-0 wood-texture-overlay z-0 pointer-events-none"></div>
 
-        {/* Header (Amagat quan s'està a l'aplicació Producc, Projecc, Posting, Per Fer o Portal de Client) */}
-        {activeTab !== 'producc' && activeTab !== 'projecc' && activeTab !== 'posting' && activeTab !== 'perfer' && activeTab !== 'retoc' && activeTab !== 'client_portal' && (
+        {/* Header (Amagat quan s'està a l'aplicació Producc, Projecc, Posting, Per Fer, Retoc, Testing o Portal de Client) */}
+        {activeTab !== 'producc' && activeTab !== 'projecc' && activeTab !== 'posting' && activeTab !== 'perfer' && activeTab !== 'retoc' && activeTab !== 'testing' && activeTab !== 'client_portal' && (
           <Header 
             activeTab={activeTab} 
             setActiveTab={handleSelectTab} 
@@ -390,6 +397,10 @@ export default function App() {
           <RetocApp setActiveTab={setActiveTab} />
         )}
 
+        {activeTab === 'testing' && (
+          <TestingApp setActiveTab={setActiveTab} />
+        )}
+
         {activeTab === 'nfc' && (
           <NfcLandingSection setActiveTab={handleSelectTab} />
         )}
@@ -402,8 +413,8 @@ export default function App() {
         )}
       </main>
 
-      {/* Footer (Amagat quan s'està a l'aplicació Producc, Projecc, Posting, Per Fer o Portal de Client) */}
-      {activeTab !== 'producc' && activeTab !== 'projecc' && activeTab !== 'posting' && activeTab !== 'perfer' && activeTab !== 'retoc' && activeTab !== 'client_portal' && (
+      {/* Footer (Amagat quan s'està a l'aplicació Producc, Projecc, Posting, Per Fer, Retoc, Testing o Portal de Client) */}
+      {activeTab !== 'producc' && activeTab !== 'projecc' && activeTab !== 'posting' && activeTab !== 'perfer' && activeTab !== 'retoc' && activeTab !== 'testing' && activeTab !== 'client_portal' && (
         <Footer 
           setActiveTab={setActiveTab} 
           onOpenLegal={(title) => setLegalTitle(title)} 
@@ -423,7 +434,7 @@ export default function App() {
       />
 
       {/* Floating WhatsApp Button */}
-      {activeTab !== 'producc' && activeTab !== 'projecc' && activeTab !== 'posting' && activeTab !== 'perfer' && activeTab !== 'retoc' && activeTab !== 'client_portal' && <FloatingWhatsApp />}
+      {activeTab !== 'producc' && activeTab !== 'projecc' && activeTab !== 'posting' && activeTab !== 'perfer' && activeTab !== 'retoc' && activeTab !== 'testing' && activeTab !== 'client_portal' && <FloatingWhatsApp />}
 
       {/* Budget Cart Drawer */}
       <BudgetDrawer 

@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useBudget } from '../context/BudgetContext';
 import { ProductCard, MiniProductCard, ProductCardErrorBoundary } from './RegalsCatalogSection';
+import { sortProductsWithGammaOrder, isProductInGamma } from './PrivateAreaSection';
 import { DEFAULT_CLIENT_PALETTE, resolveClientLogoUrl } from '../utils/clientPortalsUtils';
 import { getCurrentLanguage, setLanguage } from '../utils/translator';
 import { renderFormattedText } from '../utils/textUtils';
@@ -166,10 +167,9 @@ export default function ClientPortalView({ clientPortal: initialClientPortal }) 
     };
   }, [clientPortal.id, clientPortal.slug]);
 
-  // Obtenir les gammes d'aquest client (definides a Firestore + presents als seus productes)
-  const availableGammes = useMemo(() => {
-    // 1. Gammes registrades a la base de dades exclusives per a aquest client
-    const registeredGammes = (dbGammes || [])
+  // Gammes exclusives registrades per a aquest client (ordenades segons el seu camp ordre)
+  const clientGammes = useMemo(() => {
+    return (dbGammes || [])
       .filter(g => 
         g.actiu !== false && 
         g.tipus === 'client_exclusiu' && 
@@ -178,7 +178,13 @@ export default function ClientPortalView({ clientPortal: initialClientPortal }) 
           (clientPortal.slug && g.clientSlug === clientPortal.slug)
         )
       )
-      .sort((a, b) => Number(a.ordre || 1) - Number(b.ordre || 1))
+      .sort((a, b) => Number(a.ordre || 1) - Number(b.ordre || 1));
+  }, [dbGammes, clientPortal.id, clientPortal.slug]);
+
+  // Obtenir les gammes d'aquest client (definides a Firestore + presents als seus productes)
+  const availableGammes = useMemo(() => {
+    // 1. Gammes registrades a la base de dades exclusives per a aquest client
+    const registeredGammes = clientGammes
       .map(g => (g.nom || '').trim())
       .filter(Boolean);
 
@@ -203,18 +209,17 @@ export default function ClientPortalView({ clientPortal: initialClientPortal }) 
     });
 
     return combined;
-  }, [dbGammes, dbProducts, clientPortal.id, clientPortal.slug]);
+  }, [clientGammes, dbProducts]);
 
-  // Filtrar productes per gamma i per cerca
+  // Filtrar i ordenar productes respectant l'ordre per gamma (ordrePerGamma) i l'ordre de les gammes del client
   const filteredProducts = useMemo(() => {
-    return dbProducts.filter(p => {
+    const raw = dbProducts.filter(p => {
       // Filtre per gamma
       if (selectedGamma !== 'Tots') {
         const prodGams = Array.isArray(p.gammaIds) 
-          ? p.gammaIds.map(g => String(g).toLowerCase().trim()) 
-          : [String(p.gammaNom || p.gamma || '').toLowerCase().trim()];
-        const selLower = selectedGamma.toLowerCase().trim();
-        if (!prodGams.includes(selLower)) return false;
+          ? p.gammaIds
+          : [p.gammaNom || p.gamma].filter(Boolean);
+        if (!isProductInGamma(prodGams, selectedGamma, clientGammes)) return false;
       }
 
       // Filtre per cerca de text
@@ -227,8 +232,10 @@ export default function ClientPortalView({ clientPortal: initialClientPortal }) 
       }
 
       return true;
-    }).sort((a, b) => (Number(a.ordre || 1) - Number(b.ordre || 1)));
-  }, [dbProducts, selectedGamma, searchQuery]);
+    });
+
+    return sortProductsWithGammaOrder(raw, selectedGamma, clientGammes);
+  }, [dbProducts, selectedGamma, searchQuery, clientGammes]);
 
   // Comptador total d'articles a la cistella
   const cartCount = totalItems !== undefined
@@ -714,9 +721,9 @@ export default function ClientPortalView({ clientPortal: initialClientPortal }) 
       </footer>
 
       {/* MODAL ZOOM D'IMATGE GRAN */}
-      {selectedModalImage && (
+      {selectedModalImage && typeof document !== 'undefined' && createPortal(
         <div 
-          className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4 backdrop-blur-sm cursor-zoom-out animate-fadeIn"
+          className="fixed inset-0 z-[1100] bg-black/85 flex items-center justify-center p-4 backdrop-blur-sm cursor-zoom-out animate-fadeIn"
           onClick={() => setSelectedModalImage(null)}
         >
           <div className="relative max-w-4xl max-h-[90vh] bg-transparent">
@@ -733,7 +740,8 @@ export default function ClientPortalView({ clientPortal: initialClientPortal }) 
               onClick={(e) => e.stopPropagation()}
             />
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

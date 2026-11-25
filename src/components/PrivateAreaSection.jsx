@@ -20,6 +20,7 @@ import { getProductStockMetrics } from '../utils/productStockUtils';
 import { getVendesConfig, saveVendesConfig, DEFAULT_VENDES_CONFIG } from '../utils/vendesUtils';
 import { 
   Bell,
+  FlaskConical,
   Lock, 
   Boxes,
   ListTodo,
@@ -3592,6 +3593,14 @@ export default function PrivateAreaSection({ setActiveTab }) {
         </div>
 
         <div className="flex items-center gap-2.5 self-stretch md:self-auto justify-end flex-wrap md:flex-nowrap">
+          <button 
+            onClick={() => setActiveTab('testing')}
+            className="px-3.5 py-2 bg-gradient-to-r from-violet-700 to-indigo-800 hover:from-violet-600 hover:to-indigo-700 text-white font-medium rounded-lg transition-colors flex items-center gap-2 cursor-pointer shadow-sm text-sm whitespace-nowrap shrink-0 border border-violet-400/30"
+            title="Accedir a l'aplicació Testing (Laboratori de Proves i R+D del taller)"
+          >
+            <FlaskConical className="w-4 h-4 text-violet-200 shrink-0" />
+            <span className="whitespace-nowrap">Testing</span>
+          </button>
           <button 
             onClick={() => setActiveTab('retoc')}
             className="px-3.5 py-2 bg-gradient-to-r from-stone-700 to-stone-900 hover:from-stone-600 hover:to-stone-800 text-white font-medium rounded-lg transition-colors flex items-center gap-2 cursor-pointer shadow-sm text-sm whitespace-nowrap shrink-0 border border-amber-500/30"

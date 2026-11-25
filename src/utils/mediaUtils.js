@@ -136,7 +136,8 @@ export function resolveMediaUrl(url) {
       cleanPath.startsWith('imatges/productes/') ||
       cleanPath.startsWith('imatges/projectes/') ||
       cleanPath.startsWith('imatges/materials/') ||
-      cleanPath.startsWith('imatges/temporal/')
+      cleanPath.startsWith('imatges/temporal/') ||
+      cleanPath.startsWith('imatges/testing/')
     ) {
       return safeEncodeURI(`${prefix}${cleanPath}`);
     }
