@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   Package, Building2, Layers, Cpu, Wrench, Calculator, ShoppingCart,
   Sun, Moon, ArrowLeft, Boxes, Activity, AlertTriangle, CheckCircle, Scale,
-  Box, Factory, ClipboardList, ChevronDown, Cloud, Lock, Clock, Share2, Store, Link
+  Box, Factory, ClipboardList, ChevronDown, Cloud, Lock, Clock, Share2, Store, Link, Ruler
 } from 'lucide-react';
 
 import { db } from '../../firebase';
@@ -15,6 +15,7 @@ import ProveidorsManager from './ProveidorsManager';
 import GrupsManager from './GrupsManager';
 import MaquinariaManager from './MaquinariaManager';
 import LinkGrblManager from './LinkGrblManager';
+import EncaixosManager from './EncaixosManager';
 import OperacionsManager from './OperacionsManager';
 import EscandallsManager from './EscandallsManager';
 import CompresManager from './CompresManager';
@@ -486,10 +487,10 @@ export default function ProduccApp({ setActiveTab }) {
 
         {/* Subtabs & Group Selector Row */}
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 border-t border-slate-200/80">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-2">
+          <div className={`flex flex-col sm:flex-row ${activeGroup === 'complementaris' ? 'sm:items-start justify-start' : 'sm:items-center justify-between'} gap-3 py-2`}>
 
             {/* 1. Selector Desplegable de Barres a l'Esquerra */}
-            <div className="flex items-center gap-2 shrink-0">
+            <div className={`flex items-center gap-2 shrink-0 ${activeGroup === 'complementaris' ? 'sm:pt-0.5' : ''}`}>
               <div className="relative">
                 <select
                   value={activeGroup}
@@ -516,7 +517,10 @@ export default function ProduccApp({ setActiveTab }) {
             <div className="hidden sm:block h-6 w-px bg-slate-300 shrink-0 mx-1" />
 
             {/* 2. Botons de la Barra Seleccionada */}
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 text-xs">
+            <div className={activeGroup === 'complementaris'
+              ? 'flex flex-col gap-1.5 py-0.5 text-xs'
+              : 'flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 text-xs'
+            }>
 
               {/* Barra: PRINCIPAL */}
               {activeGroup === 'principal' && (
@@ -598,110 +602,143 @@ export default function ProduccApp({ setActiveTab }) {
                 </>
               )}
 
-              {/* Barra: COMPLEMENTARIS */}
+              {/* Barra: COMPLEMENTARIS (3 línies de mida uniforme alineades a l'esquerra) */}
               {activeGroup === 'complementaris' && (
                 <>
-                  <button
-                    onClick={() => setActiveProduccSubtab('grups')}
-                    className={`px-3.5 py-1.5 rounded-xl font-semibold flex items-center gap-2 transition-all shrink-0 cursor-pointer ${activeProduccSubtab === 'grups'
-                      ? 'bg-amber-600 text-white shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/70'
-                      }`}
-                  >
-                    <Layers className="w-4 h-4" />
-                    <span>Grups</span>
-                    <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${activeProduccSubtab === 'grups' ? 'bg-amber-700/80 text-white' : 'bg-slate-200 text-slate-600'
-                      }`}>
-                      {grups.length}
-                    </span>
-                  </button>
+                  {/* Línia 1: Grups / Unitats mesura / Unitats compra */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      onClick={() => setActiveProduccSubtab('grups')}
+                      className={`w-44 px-3 py-1.5 rounded-xl font-semibold flex items-center justify-between gap-2 transition-all shrink-0 cursor-pointer ${activeProduccSubtab === 'grups'
+                        ? 'bg-amber-600 text-white shadow-sm'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/70'
+                        }`}
+                    >
+                      <span className="flex items-center gap-2 truncate">
+                        <Layers className="w-4 h-4 shrink-0" />
+                        <span className="truncate">Grups</span>
+                      </span>
+                      <span className={`text-[10px] px-1.5 py-0.2 rounded-full shrink-0 ${activeProduccSubtab === 'grups' ? 'bg-amber-700/80 text-white' : 'bg-slate-200 text-slate-600'
+                        }`}>
+                        {grups.length}
+                      </span>
+                    </button>
 
-                  <button
-                    onClick={() => setActiveProduccSubtab('unitats')}
-                    className={`px-3.5 py-1.5 rounded-xl font-semibold flex items-center gap-2 transition-all shrink-0 cursor-pointer ${activeProduccSubtab === 'unitats'
-                      ? 'bg-amber-600 text-white shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/70'
-                      }`}
-                  >
-                    <Scale className="w-4 h-4" />
-                    <span>Unitats mesura</span>
-                    <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${activeProduccSubtab === 'unitats' ? 'bg-amber-700/80 text-white' : 'bg-slate-200 text-slate-600'
-                      }`}>
-                      {unitats.length}
-                    </span>
-                  </button>
+                    <button
+                      onClick={() => setActiveProduccSubtab('unitats')}
+                      className={`w-44 px-3 py-1.5 rounded-xl font-semibold flex items-center justify-between gap-2 transition-all shrink-0 cursor-pointer ${activeProduccSubtab === 'unitats'
+                        ? 'bg-amber-600 text-white shadow-sm'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/70'
+                        }`}
+                    >
+                      <span className="flex items-center gap-2 truncate">
+                        <Scale className="w-4 h-4 shrink-0" />
+                        <span className="truncate">Unitats mesura</span>
+                      </span>
+                      <span className={`text-[10px] px-1.5 py-0.2 rounded-full shrink-0 ${activeProduccSubtab === 'unitats' ? 'bg-amber-700/80 text-white' : 'bg-slate-200 text-slate-600'
+                        }`}>
+                        {unitats.length}
+                      </span>
+                    </button>
 
-                  <button
-                    onClick={() => setActiveProduccSubtab('proveidors')}
-                    className={`px-3.5 py-1.5 rounded-xl font-semibold flex items-center gap-2 transition-all shrink-0 cursor-pointer ${activeProduccSubtab === 'proveidors'
-                      ? 'bg-amber-600 text-white shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/70'
-                      }`}
-                  >
-                    <Building2 className="w-4 h-4" />
-                    <span>Proveïdors</span>
-                    <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${activeProduccSubtab === 'proveidors' ? 'bg-amber-700/80 text-white' : 'bg-slate-200 text-slate-600'
-                      }`}>
-                      {proveidors.length}
-                    </span>
-                  </button>
+                    <button
+                      onClick={() => setActiveProduccSubtab('unitats_compra')}
+                      className={`w-44 px-3 py-1.5 rounded-xl font-semibold flex items-center justify-between gap-2 transition-all shrink-0 cursor-pointer ${activeProduccSubtab === 'unitats_compra'
+                        ? 'bg-amber-600 text-white shadow-sm'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/70'
+                        }`}
+                    >
+                      <span className="flex items-center gap-2 truncate">
+                        <Box className="w-4 h-4 shrink-0" />
+                        <span className="truncate">Unitats compra</span>
+                      </span>
+                      <span className={`text-[10px] px-1.5 py-0.2 rounded-full shrink-0 ${activeProduccSubtab === 'unitats_compra' ? 'bg-amber-700/80 text-white' : 'bg-slate-200 text-slate-600'
+                        }`}>
+                        {unitatsCompra.length}
+                      </span>
+                    </button>
+                  </div>
 
-                  <button
-                    onClick={() => setActiveProduccSubtab('fabricants')}
-                    className={`px-3.5 py-1.5 rounded-xl font-semibold flex items-center gap-2 transition-all shrink-0 cursor-pointer ${activeProduccSubtab === 'fabricants'
-                      ? 'bg-amber-600 text-white shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/70'
-                      }`}
-                  >
-                    <Factory className="w-4 h-4" />
-                    <span>Fabricants</span>
-                    <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${activeProduccSubtab === 'fabricants' ? 'bg-amber-700/80 text-white' : 'bg-slate-200 text-slate-600'
-                      }`}>
-                      {fabricants.length}
-                    </span>
-                  </button>
+                  {/* Línia 2: Proveïdors / Fabricants / Maquinària */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      onClick={() => setActiveProduccSubtab('proveidors')}
+                      className={`w-44 px-3 py-1.5 rounded-xl font-semibold flex items-center justify-between gap-2 transition-all shrink-0 cursor-pointer ${activeProduccSubtab === 'proveidors'
+                        ? 'bg-amber-600 text-white shadow-sm'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/70'
+                        }`}
+                    >
+                      <span className="flex items-center gap-2 truncate">
+                        <Building2 className="w-4 h-4 shrink-0" />
+                        <span className="truncate">Proveïdors</span>
+                      </span>
+                      <span className={`text-[10px] px-1.5 py-0.2 rounded-full shrink-0 ${activeProduccSubtab === 'proveidors' ? 'bg-amber-700/80 text-white' : 'bg-slate-200 text-slate-600'
+                        }`}>
+                        {proveidors.length}
+                      </span>
+                    </button>
 
-                  <button
-                    onClick={() => setActiveProduccSubtab('unitats_compra')}
-                    className={`px-3.5 py-1.5 rounded-xl font-semibold flex items-center gap-2 transition-all shrink-0 cursor-pointer ${activeProduccSubtab === 'unitats_compra'
-                      ? 'bg-amber-600 text-white shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/70'
-                      }`}
-                  >
-                    <Box className="w-4 h-4" />
-                    <span>Unitats compra</span>
-                    <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${activeProduccSubtab === 'unitats_compra' ? 'bg-amber-700/80 text-white' : 'bg-slate-200 text-slate-600'
-                      }`}>
-                      {unitatsCompra.length}
-                    </span>
-                  </button>
+                    <button
+                      onClick={() => setActiveProduccSubtab('fabricants')}
+                      className={`w-44 px-3 py-1.5 rounded-xl font-semibold flex items-center justify-between gap-2 transition-all shrink-0 cursor-pointer ${activeProduccSubtab === 'fabricants'
+                        ? 'bg-amber-600 text-white shadow-sm'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/70'
+                        }`}
+                    >
+                      <span className="flex items-center gap-2 truncate">
+                        <Factory className="w-4 h-4 shrink-0" />
+                        <span className="truncate">Fabricants</span>
+                      </span>
+                      <span className={`text-[10px] px-1.5 py-0.2 rounded-full shrink-0 ${activeProduccSubtab === 'fabricants' ? 'bg-amber-700/80 text-white' : 'bg-slate-200 text-slate-600'
+                        }`}>
+                        {fabricants.length}
+                      </span>
+                    </button>
 
-                  <button
-                    onClick={() => setActiveProduccSubtab('maquinaria')}
-                    className={`px-3.5 py-1.5 rounded-xl font-semibold flex items-center gap-2 transition-all shrink-0 cursor-pointer ${activeProduccSubtab === 'maquinaria'
-                      ? 'bg-amber-600 text-white shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/70'
-                      }`}
-                  >
-                    <Cpu className="w-4 h-4" />
-                    <span>Maquinària</span>
-                    <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${activeProduccSubtab === 'maquinaria' ? 'bg-amber-700/80 text-white' : 'bg-slate-200 text-slate-600'
-                      }`}>
-                      {maquinaria.length}
-                    </span>
-                  </button>
+                    <button
+                      onClick={() => setActiveProduccSubtab('maquinaria')}
+                      className={`w-44 px-3 py-1.5 rounded-xl font-semibold flex items-center justify-between gap-2 transition-all shrink-0 cursor-pointer ${activeProduccSubtab === 'maquinaria'
+                        ? 'bg-amber-600 text-white shadow-sm'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/70'
+                        }`}
+                    >
+                      <span className="flex items-center gap-2 truncate">
+                        <Cpu className="w-4 h-4 shrink-0" />
+                        <span className="truncate">Maquinària</span>
+                      </span>
+                      <span className={`text-[10px] px-1.5 py-0.2 rounded-full shrink-0 ${activeProduccSubtab === 'maquinaria' ? 'bg-amber-700/80 text-white' : 'bg-slate-200 text-slate-600'
+                        }`}>
+                        {maquinaria.length}
+                      </span>
+                    </button>
+                  </div>
 
-                  <button
-                    onClick={() => setActiveProduccSubtab('link_grbl')}
-                    className={`px-3.5 py-1.5 rounded-xl font-semibold flex items-center gap-2 transition-all shrink-0 cursor-pointer ${activeProduccSubtab === 'link_grbl'
-                      ? 'bg-amber-600 text-white shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/70'
-                      }`}
-                    title="Enllaçar múltiples fitxers .nc per a LaserGRBL en un únic fitxer"
-                  >
-                    <Link className="w-4 h-4" />
-                    <span>Link GRBL</span>
-                  </button>
+                  {/* Línia 3: Link GRBL / Encaixos */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      onClick={() => setActiveProduccSubtab('link_grbl')}
+                      className={`w-44 px-3 py-1.5 rounded-xl font-semibold flex items-center justify-start gap-2 transition-all shrink-0 cursor-pointer ${activeProduccSubtab === 'link_grbl'
+                        ? 'bg-amber-600 text-white shadow-sm'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/70'
+                        }`}
+                      title="Enllaçar múltiples fitxers .nc per a LaserGRBL en un únic fitxer"
+                    >
+                      <Link className="w-4 h-4 shrink-0" />
+                      <span className="truncate">Link GRBL</span>
+                    </button>
+
+                    <button
+                      onClick={() => setActiveProduccSubtab('encaixos')}
+                      className={`w-44 px-3 py-1.5 rounded-xl font-semibold flex items-center justify-start gap-2 transition-all shrink-0 cursor-pointer ${activeProduccSubtab === 'encaixos'
+                        ? 'bg-amber-600 text-white shadow-sm'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/70'
+                        }`}
+                      title="Calculadora de guies i mesures per a encaixos perpendiculars (Lateral i Tancat)"
+                    >
+                      <Ruler className="w-4 h-4 shrink-0" />
+                      <span className="truncate">Encaixos</span>
+                    </button>
+                  </div>
                 </>
               )}
 
@@ -894,6 +931,10 @@ export default function ProduccApp({ setActiveTab }) {
 
         {activeProduccSubtab === 'link_grbl' && (
           <LinkGrblManager isDark={isDark} />
+        )}
+
+        {activeProduccSubtab === 'encaixos' && (
+          <EncaixosManager isDark={isDark} />
         )}
 
         {activeProduccSubtab === 'ordres_fabricacio' && (

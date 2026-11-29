@@ -348,24 +348,35 @@ export function handleImageFallback(e, fallbackUrl = 'images/tots_productes.jpg'
   }
 }
 
+export function getYouTubeVideoId(url) {
+  if (!url) return null;
+  const trimmed = String(url).trim();
+  const patterns = [
+    /(?:youtube\.com\/watch\?.*v=)([a-zA-Z0-9_-]{6,})/,
+    /(?:youtu\.be\/)([a-zA-Z0-9_-]{6,})/,
+    /(?:youtube\.com\/shorts\/)([a-zA-Z0-9_-]{6,})/,
+    /(?:youtube\.com\/embed\/)([a-zA-Z0-9_-]{6,})/
+  ];
+  for (const rx of patterns) {
+    const m = trimmed.match(rx);
+    if (m && m[1]) return m[1];
+  }
+  return null;
+}
+
+export function getYouTubeThumbnailUrl(url) {
+  const id = getYouTubeVideoId(url);
+  return id ? `https://img.youtube.com/vi/${id}/mqdefault.jpg` : null;
+}
+
 export function formatVideoEmbedUrl(url) {
   if (!url) return '';
   const trimmed = url.trim();
 
-  // YouTube watch URL: https://www.youtube.com/watch?v=XYZ
-  if (trimmed.includes('youtube.com/watch')) {
-    const match = trimmed.match(/v=([a-zA-Z0-9_-]+)/);
-    if (match && match[1]) {
-      return `https://www.youtube.com/embed/${match[1]}`;
-    }
-  }
-
-  // YouTube short URL: https://youtu.be/XYZ
-  if (trimmed.includes('youtu.be/')) {
-    const match = trimmed.match(/youtu\.be\/([a-zA-Z0-9_-]+)/);
-    if (match && match[1]) {
-      return `https://www.youtube.com/embed/${match[1]}`;
-    }
+  // YouTube (watch, youtu.be, shorts, embed)
+  const ytId = getYouTubeVideoId(trimmed);
+  if (ytId) {
+    return `https://www.youtube.com/embed/${ytId}`;
   }
 
   // Vimeo URL: https://vimeo.com/XYZ

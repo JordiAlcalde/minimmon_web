@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { ChevronLeft, ChevronRight, Play, Pause, Film, Sparkles, X, Maximize2, Share2, Check } from 'lucide-react';
-import { resolveMediaUrl, formatVideoEmbedUrl, formatDateDDMMAAAA } from '../utils/mediaUtils';
+import { resolveMediaUrl, formatVideoEmbedUrl, getYouTubeThumbnailUrl, formatDateDDMMAAAA } from '../utils/mediaUtils';
 import { WhatsAppIcon, getWhatsAppLink } from './WhatsAppButton';
 import VideoPlayer from './VideoPlayer';
 import { copyDirectLink } from '../utils/shareUtils';
@@ -18,8 +18,21 @@ export default function ProjectModal({ project, onClose, setActiveTab, options }
   const art = project.art || '';
   const resolucio = project.resolucio || '';
   const detalls = project.detalls || '';
-  const videoUrl = formatVideoEmbedUrl(project.video || '');
   const videoTitle = project.titolVideo || project.videoTitle || 'Vídeo del Procés';
+
+  // Llista unificada de vídeos (100% retrocompatible amb el camp antic project.video)
+  const videosList = (Array.isArray(project.videos) && project.videos.filter(v => v && v.url && String(v.url).trim()).length > 0)
+    ? project.videos
+        .filter(v => v && v.url && String(v.url).trim())
+        .sort((a, b) => (a.ordre || 0) - (b.ordre || 0))
+        .map((v, idx) => ({
+          id: v.id || `vid-${idx}`,
+          titol: v.titol || `Vídeo ${idx + 1}`,
+          url: String(v.url).trim()
+        }))
+    : (project.video && String(project.video).trim()
+        ? [{ id: 'vid-main', titol: videoTitle, url: String(project.video).trim() }]
+        : []);
 
   // Process media list
   let mediaList = [];
@@ -37,10 +50,16 @@ export default function ProjectModal({ project, onClose, setActiveTab, options }
 
   // Carousel, AutoPlay & Dynamic Aspect Ratio state
   const [currentSlide, setCurrentSlide] = useState(0);
+  const [activeVideoIdx, setActiveVideoIdx] = useState(0);
   const [isAutoPlay, setIsAutoPlay] = useState(false);
   const [imageDimensions, setImageDimensions] = useState({});
   const [lightboxImg, setLightboxImg] = useState(null);
   const [copiedLink, setCopiedLink] = useState(false);
+
+  useEffect(() => {
+    setActiveVideoIdx(0);
+    setCurrentSlide(0);
+  }, [project?.id]);
 
   const handleShareLink = async () => {
     await copyDirectLink('projecte', project.id);
@@ -174,16 +193,107 @@ export default function ProjectModal({ project, onClose, setActiveTab, options }
             </div>
           )}
 
-          {/* 5. Secció de Vídeo (Només si existeix URL de vídeo) */}
-          {project.video && (
-            <div className="space-y-3 pt-4 border-t border-outline/15">
-              <h3 className="font-serif text-xl text-primary font-semibold flex items-center gap-2">
-                <Film className="w-5 h-5 text-primary" />
-                <span>{videoTitle}</span>
-              </h3>
-              <VideoPlayer url={project.video} title={videoTitle} />
-            </div>
-          )}
+          {/* 5. Secció de Vídeos (Reproductor únic + Selector d'escenes si n'hi ha 2 o més) */}
+          {videosList.length > 0 && (() => {
+            const safeIdx = Math.min(activeVideoIdx, videosList.length - 1);
+            const activeVideo = videosList[safeIdx];
+            const hasMultiple = videosList.length > 1;
+
+            return (
+              <div className="space-y-4 pt-4 border-t border-outline/15">
+                <div className="flex items-center justify-between gap-3 flex-wrap">
+                  <h3 className="font-serif text-xl text-primary font-semibold flex items-center gap-2">
+                    <Film className="w-5 h-5 text-primary shrink-0" />
+                    <span>{activeVideo.titol}</span>
+                  </h3>
+
+                  {hasMultiple && (
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-mono text-on-surface-variant">
+                        {safeIdx + 1} / {videosList.length}
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setActiveVideoIdx((safeIdx - 1 + videosList.length) % videosList.length)}
+                          className="p-1.5 rounded-full bg-surface-container hover:bg-surface-container-high border border-outline/15 text-primary transition-colors cursor-pointer"
+                          title="Vídeo anterior"
+                        >
+                          <ChevronLeft className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setActiveVideoIdx((safeIdx + 1) % videosList.length)}
+                          className="p-1.5 rounded-full bg-surface-container hover:bg-surface-container-high border border-outline/15 text-primary transition-colors cursor-pointer"
+                          title="Següent vídeo"
+                        >
+                          <ChevronRight className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Reproductor Principal */}
+                <VideoPlayer key={activeVideo.id + activeVideo.url} url={activeVideo.url} title={activeVideo.titol} />
+
+                {/* Tira de selecció d'escenes (només si hi ha 2 o més vídeos) */}
+                {hasMultiple && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-1">
+                    {videosList.map((vid, idx) => {
+                      const isCurrent = idx === safeIdx;
+                      const thumbUrl = getYouTubeThumbnailUrl(vid.url);
+                      return (
+                        <button
+                          key={vid.id}
+                          type="button"
+                          onClick={() => setActiveVideoIdx(idx)}
+                          className={`flex items-center gap-3 p-2 rounded-xl border text-left transition-all cursor-pointer ${
+                            isCurrent
+                              ? 'bg-primary/10 border-primary ring-1 ring-primary/30 shadow-xs'
+                              : 'bg-surface-container/60 border-outline/15 hover:border-primary/40 hover:bg-surface-container'
+                          }`}
+                        >
+                          {/* Miniatura automàtica YouTube o icona */}
+                          <div className="w-16 h-11 rounded-lg overflow-hidden bg-stone-900 shrink-0 relative flex items-center justify-center border border-outline/15">
+                            {thumbUrl ? (
+                              <img src={thumbUrl} alt="" className="w-full h-full object-cover" />
+                            ) : (
+                              <Film className="w-5 h-5 text-amber-200/80" />
+                            )}
+                            <div className={`absolute inset-0 flex items-center justify-center ${
+                              isCurrent ? 'bg-primary/40' : 'bg-black/30'
+                            }`}>
+                              <Play className="w-4 h-4 text-white fill-white drop-shadow" />
+                            </div>
+                          </div>
+
+                          {/* Número + Títol */}
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-mono text-[10px] font-bold text-primary/75">
+                                {String(idx + 1).padStart(2, '0')}
+                              </span>
+                              {isCurrent && (
+                                <span className="text-[9px] font-mono uppercase font-bold px-1.5 py-0.2 rounded bg-primary text-on-primary">
+                                  Ara
+                                </span>
+                              )}
+                            </div>
+                            <span className={`block text-xs font-semibold truncate mt-0.5 ${
+                              isCurrent ? 'text-primary' : 'text-on-surface'
+                            }`}>
+                              {vid.titol}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {/* 6. Carrusel d'imatges Adaptatiu amb Fade i AutoPlay */}
           {mediaList.length > 1 && (

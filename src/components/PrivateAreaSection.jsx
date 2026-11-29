@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { db, getAccessKeyFromFirestore, updateAccessKeyInFirestore } from '../firebase';
 import { collection, query, orderBy, onSnapshot, doc, updateDoc, setDoc, deleteDoc, writeBatch, getDocs, getDoc, serverTimestamp } from 'firebase/firestore';
 import { STITCH_PROJECTS, DEFAULT_BRANQUES, STITCH_GIFTS } from '../data/stitchData';
-import { resolveMediaUrl, resolveProducteMediaUrl, resolveProjecteMediaUrl, toRawProjecteUrl, GITHUB_RAW_BASE, GITHUB_RAW_PRODUCTES_BASE, GITHUB_RAW_PROJECTES_BASE } from '../utils/mediaUtils';
+import { resolveMediaUrl, resolveProducteMediaUrl, resolveProjecteMediaUrl, toRawProjecteUrl, getYouTubeThumbnailUrl, GITHUB_RAW_BASE, GITHUB_RAW_PRODUCTES_BASE, GITHUB_RAW_PROJECTES_BASE } from '../utils/mediaUtils';
 import { getTelegramConfig, saveTelegramConfig, sendTelegramNotification, sendTelegramScheduleNotification } from '../utils/telegramUtils';
 import { getItemScheduleStatus, formatShortDateTime, syncAndCheckScheduleNotifications } from '../utils/scheduleUtils';
 import { generateNextProductCode, applyFormatToSelection, renderFormattedText } from '../utils/textUtils';
@@ -2851,7 +2851,26 @@ export default function PrivateAreaSection({ setActiveTab }) {
       imatge: toRawProjecteUrl(m.imatge)
     }));
 
-    const resolvedVideo = resolveMediaUrl(editingProject.video || '');
+    // Normalitzar llista de vídeos (suporta múltiples vídeos + retrocompatibilitat amb video/titolVideo)
+    const rawVideos = Array.isArray(editingProject.videos)
+      ? editingProject.videos
+      : (editingProject.video ? [{ id: `vid-${Date.now()}`, titol: editingProject.titolVideo || '', url: editingProject.video, ordre: 1 }] : []);
+
+    const resolvedVideos = rawVideos
+      .filter(v => v && String(v.url || '').trim() !== '')
+      .map((v, idx) => {
+        const trimmedUrl = String(v.url || '').trim();
+        const isExternal = trimmedUrl.startsWith('http://') || trimmedUrl.startsWith('https://');
+        return {
+          id: v.id || `vid-${Date.now()}-${idx}`,
+          titol: String(v.titol || '').trim() || `Vídeo ${idx + 1}`,
+          url: isExternal ? trimmedUrl : resolveMediaUrl(trimmedUrl),
+          ordre: idx + 1
+        };
+      });
+
+    const resolvedVideo = resolvedVideos[0]?.url || '';
+    const resolvedTitolVideo = resolvedVideos[0]?.titol || editingProject.titolVideo || '';
 
     const projectBranques = Array.isArray(editingProject.branques) && editingProject.branques.length > 0
       ? editingProject.branques
@@ -2873,7 +2892,8 @@ export default function PrivateAreaSection({ setActiveTab }) {
         resolucio: editingProject.resolucio || '',
         detalls: editingProject.detalls || '',
         video: resolvedVideo,
-        titolVideo: editingProject.titolVideo || '',
+        titolVideo: resolvedTitolVideo,
+        videos: resolvedVideos,
         ordre: Number(editingProject.ordre || 1),
         actiu: editingProject.actiu !== false,
         esborrany: editingProject.esborrany === true,
@@ -9490,46 +9510,150 @@ export default function PrivateAreaSection({ setActiveTab }) {
                 ></textarea>
               </div>
 
-              {/* Video Title & URL */}
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-                <div className="md:col-span-4">
-                  <label className="block text-xs uppercase font-semibold text-on-surface-variant mb-1">Títol de la Secció del Vídeo</label>
-                  <input 
-                    type="text"
-                    value={editingProject.titolVideo || ''}
-                    onChange={(e) => setEditingProject({...editingProject, titolVideo: e.target.value})}
-                    placeholder="Ex: Vídeo del Procés, Animació 3D, Visió 360°..."
-                    className="w-full px-3 py-2 rounded bg-surface border text-sm"
-                  />
-                </div>
-                <div className="md:col-span-8">
-                  <label className="block text-xs uppercase font-semibold text-on-surface-variant mb-1">URL del Fitxer de Vídeo (.mp4 / YouTube / Vimeo)</label>
-                  <div className="flex gap-2">
-                    <input 
-                      type="text"
-                      value={editingProject.video || ''}
-                      onBlur={() => {
-                        if (editingProject.video) {
-                          setEditingProject({...editingProject, video: resolveMediaUrl(editingProject.video)});
-                        }
-                      }}
-                      onChange={(e) => setEditingProject({...editingProject, video: e.target.value})}
-                      placeholder="Nom de fitxer (ex: Herboristeria del Rei_Animació.mp4) o URL..."
-                      className="flex-1 px-3 py-2 rounded bg-surface border text-sm font-mono"
-                    />
-                    {editingProject.video && (
+              {/* Gestió de Múltiples Vídeos del Projecte */}
+              {(() => {
+                const currentVideos = Array.isArray(editingProject.videos)
+                  ? editingProject.videos
+                  : (editingProject.video
+                      ? [{ id: 'vid-legacy', titol: editingProject.titolVideo || '', url: editingProject.video, ordre: 1 }]
+                      : []);
+
+                const updateVideos = (nextList) => {
+                  const reordered = nextList.map((v, i) => ({ ...v, ordre: i + 1 }));
+                  setEditingProject({
+                    ...editingProject,
+                    videos: reordered,
+                    video: reordered[0]?.url || '',
+                    titolVideo: reordered[0]?.titol || ''
+                  });
+                };
+
+                return (
+                  <div className="pt-4 border-t border-outline/15 space-y-3">
+                    <div className="flex justify-between items-center">
+                      <h4 className="font-serif text-lg font-semibold text-primary flex items-center gap-2">
+                        <Film className="w-4 h-4" />
+                        <span>Vídeos del Projecte ({currentVideos.length})</span>
+                      </h4>
                       <button
                         type="button"
-                        onClick={() => setEditingProject({...editingProject, video: resolveMediaUrl(editingProject.video)})}
-                        className="px-3 py-2 bg-primary text-on-primary text-xs rounded font-semibold whitespace-nowrap cursor-pointer hover:bg-primary-container"
-                        title="Convertir a URL de streaming de vídeo de alta velocitat"
+                        onClick={() => updateVideos([
+                          ...currentVideos,
+                          { id: `vid-${Date.now()}`, titol: '', url: '', ordre: currentVideos.length + 1 }
+                        ])}
+                        className="px-3 py-1 bg-surface-container hover:bg-surface-container-high border rounded text-xs font-medium cursor-pointer"
                       >
-                        ⚡ Expandir URL
+                        + Afegir Vídeo
                       </button>
+                    </div>
+
+                    <p className="text-xs text-on-surface-variant bg-surface-container p-2.5 rounded-lg border border-outline/15">
+                      Pots afegir un o més vídeos de <strong>YouTube</strong> (normal, <em>Ocult/Unlisted</em> o <em>Shorts</em>), <strong>Vimeo</strong> o arxius <code>.mp4</code> locals de <code>public/videos/</code>. Si n'hi ha 2 o més, la fitxa mostrarà un selector d'escenes amb miniatures automàtiques.
+                    </p>
+
+                    {currentVideos.length === 0 ? (
+                      <div className="p-4 text-center text-xs text-on-surface-variant bg-surface border border-dashed border-outline/20 rounded-lg">
+                        Aquest projecte no té cap vídeo. Clica «+ Afegir Vídeo» per incorporar-ne un.
+                      </div>
+                    ) : (
+                      <div className="space-y-2.5">
+                        {currentVideos.map((vid, idx) => {
+                          const ytThumb = getYouTubeThumbnailUrl(vid.url);
+                          return (
+                            <div key={vid.id || idx} className="p-3 bg-surface border rounded-lg flex flex-col md:flex-row items-center gap-3">
+                              {/* Miniatura YouTube automàtica o icona */}
+                              <div className="w-16 h-11 rounded bg-stone-900 overflow-hidden shrink-0 border border-outline/15 flex items-center justify-center relative">
+                                {ytThumb ? (
+                                  <img src={ytThumb} alt="" className="w-full h-full object-cover" />
+                                ) : (
+                                  <Film className="w-5 h-5 text-amber-200/70" />
+                                )}
+                                <span className="absolute bottom-0.5 left-0.5 text-[9px] font-mono font-bold bg-black/70 text-white px-1 rounded">
+                                  {String(idx + 1).padStart(2, '0')}
+                                </span>
+                              </div>
+
+                              {/* Títol i URL */}
+                              <div className="flex-1 grid grid-cols-1 md:grid-cols-12 gap-2 w-full">
+                                <input
+                                  type="text"
+                                  value={vid.titol || ''}
+                                  onChange={(e) => {
+                                    const updated = [...currentVideos];
+                                    updated[idx] = { ...updated[idx], titol: e.target.value };
+                                    updateVideos(updated);
+                                  }}
+                                  placeholder="Títol (ex: Tall làser, Muntatge, Resultat final...)"
+                                  className="md:col-span-4 px-2.5 py-1.5 rounded bg-surface-container-lowest border text-xs font-medium"
+                                />
+                                <input
+                                  type="text"
+                                  value={vid.url || ''}
+                                  onChange={(e) => {
+                                    const updated = [...currentVideos];
+                                    updated[idx] = { ...updated[idx], url: e.target.value };
+                                    updateVideos(updated);
+                                  }}
+                                  onBlur={() => {
+                                    const raw = String(vid.url || '').trim();
+                                    if (raw && !raw.startsWith('http://') && !raw.startsWith('https://')) {
+                                      const updated = [...currentVideos];
+                                      updated[idx] = { ...updated[idx], url: resolveMediaUrl(raw) };
+                                      updateVideos(updated);
+                                    }
+                                  }}
+                                  placeholder="URL de YouTube / Vimeo o nom fitxer .mp4..."
+                                  className="md:col-span-8 px-2.5 py-1.5 rounded bg-surface-container-lowest border text-xs font-mono"
+                                />
+                              </div>
+
+                              {/* Botons reordenar i eliminar */}
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  type="button"
+                                  disabled={idx === 0}
+                                  onClick={() => {
+                                    const updated = [...currentVideos];
+                                    const [moved] = updated.splice(idx, 1);
+                                    updated.splice(idx - 1, 0, moved);
+                                    updateVideos(updated);
+                                  }}
+                                  className="px-2 py-1 rounded border text-xs disabled:opacity-30 cursor-pointer hover:bg-surface-container"
+                                  title="Pujar ordre"
+                                >
+                                  ↑
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={idx === currentVideos.length - 1}
+                                  onClick={() => {
+                                    const updated = [...currentVideos];
+                                    const [moved] = updated.splice(idx, 1);
+                                    updated.splice(idx + 1, 0, moved);
+                                    updateVideos(updated);
+                                  }}
+                                  className="px-2 py-1 rounded border text-xs disabled:opacity-30 cursor-pointer hover:bg-surface-container"
+                                  title="Baixar ordre"
+                                >
+                                  ↓
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => updateVideos(currentVideos.filter((_, i) => i !== idx))}
+                                  className="px-2 py-1 rounded bg-error-container/20 text-error text-xs font-semibold cursor-pointer hover:bg-error-container/40"
+                                  title="Eliminar vídeo"
+                                >
+                                  ✕
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
                     )}
                   </div>
-                </div>
-              </div>
+                );
+              })()}
 
               {/* Media Array Management */}
               <div className="pt-4 border-t border-outline/15 space-y-3">
