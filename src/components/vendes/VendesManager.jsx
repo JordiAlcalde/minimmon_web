@@ -3,7 +3,7 @@ import {
   FileText, Package, Settings, Plus, Search, Filter, 
   Download, Printer, CheckCircle2, Clock, AlertCircle, 
   Trash2, Edit3, ArrowUpDown, ChevronRight, DollarSign,
-  Building2, Calendar, FileSpreadsheet, Send, Eye, ShoppingBag, Receipt
+  Building2, Calendar, FileSpreadsheet, Send, Eye, ShoppingBag, Receipt, Calculator
 } from 'lucide-react';
 import { db } from '../../firebase';
 import { 
@@ -14,6 +14,7 @@ import { formatCurrency, formatDecimal, parseDecimal } from '../../utils/numberU
 import { getVendesConfig, saveVendesConfig, DEFAULT_VENDES_CONFIG } from '../../utils/vendesUtils';
 import DocumentViewerModal from './DocumentViewerModal';
 import ManualDocumentEditorModal from './ManualDocumentEditorModal';
+import ResumFiscalTrimestral from './ResumFiscalTrimestral';
 
 export default function VendesManager({
   clientsPortals = [],
@@ -696,6 +697,18 @@ export default function VendesManager({
         </button>
 
         <button
+          onClick={() => setActiveTab('fiscal')}
+          className={`flex items-center gap-2 px-5 py-3 text-sm font-medium border-b-2 transition-all cursor-pointer ${
+            activeTab === 'fiscal'
+              ? 'border-amber-700 text-amber-800 dark:text-amber-300 font-semibold'
+              : 'border-transparent text-stone-500 hover:text-stone-800 dark:hover:text-stone-200'
+          }`}
+        >
+          <Calculator className="w-4 h-4" />
+          Resum Fiscal
+        </button>
+
+        <button
           onClick={() => setActiveTab('configuracio')}
           className={`flex items-center gap-2 px-5 py-3 text-sm font-medium border-b-2 transition-all ${
             activeTab === 'configuracio'
@@ -709,7 +722,7 @@ export default function VendesManager({
       </div>
 
       {/* SECCIÓ FACTURES I ALBARANS: FILTRES I KPIS */}
-      {activeTab !== 'configuracio' && (
+      {activeTab !== 'configuracio' && activeTab !== 'fiscal' && (
         <div className="space-y-6">
           {/* BARRA DE FILTRES I CERCA */}
           <div className="bg-white dark:bg-stone-800/80 rounded-xl p-4 shadow-xs border border-stone-200 dark:border-stone-700 flex flex-wrap items-center justify-between gap-3">
@@ -1186,6 +1199,17 @@ export default function VendesManager({
             </div>
           )}
         </div>
+      )}
+
+      {/* PESTANYA DE RESUM FISCAL TRIMESTRAL (IVA · IRPF · SMI) */}
+      {activeTab === 'fiscal' && (
+        <ResumFiscalTrimestral
+          factures={factures}
+          anysDisponibles={anysDisponibles}
+          selectedAny={filterAny}
+          onChangeAny={setFilterAny}
+          isDark={isDark}
+        />
       )}
 
       {/* PESTANYA DE CONFIGURACIÓ FISCAL */}

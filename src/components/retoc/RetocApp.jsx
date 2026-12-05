@@ -29,6 +29,20 @@ export default function RetocApp({ setActiveTab }) {
   const [saveToast, setSaveToast] = useState(null);
 
   const fileInputRef = useRef(null);
+  const jobSeqRef = useRef({});
+
+  // Netejar propietats estrictament per-imatge abans de desar-les a globalSettings
+  const sanitizeForGlobal = (s) => ({
+    ...s,
+    extendEdgesToSquare: false,
+    removeBackground: true,
+    manualSamplePoint: null,
+    manualBgPoints: [],
+    manualFgPoints: [],
+    zoomOffset: 1,
+    panX: 0,
+    panY: 0,
+  });
 
   useEffect(() => {
     const handler = (e) => {
@@ -49,13 +63,18 @@ export default function RetocApp({ setActiveTab }) {
   const selectedItem = items.find((it) => it.id === selectedId) || items[0] || null;
   const activeSettings = selectedItem?.customSettings || globalSettings;
 
-  // Processar una imatge individual amb els paràmetres indicats
+  // Processar una imatge individual amb els paràmetres indicats (amb control de seqüència anti-race)
   const processSingleItem = async (item, settingsToUse) => {
+    const nextSeq = (jobSeqRef.current[item.id] || 0) + 1;
+    jobSeqRef.current[item.id] = nextSeq;
+
     setItems((prev) =>
       prev.map((it) => (it.id === item.id ? { ...it, status: 'processing' } : it))
     );
     try {
       const result = await processMinimMonImage(item.file || item.originalUrl, settingsToUse);
+      // Ignorar resultats obsolets si mentrestant s'ha llançat un nou càlcul per a la mateixa imatge
+      if (jobSeqRef.current[item.id] !== nextSeq) return;
       setItems((prev) =>
         prev.map((it) =>
           it.id === item.id
@@ -74,6 +93,7 @@ export default function RetocApp({ setActiveTab }) {
         )
       );
     } catch (err) {
+      if (jobSeqRef.current[item.id] !== nextSeq) return;
       console.error('Error processant imatge:', err);
       setItems((prev) =>
         prev.map((it) => (it.id === item.id ? { ...it, status: 'error' } : it))
@@ -108,8 +128,9 @@ export default function RetocApp({ setActiveTab }) {
     }
 
     setIsProcessingAll(true);
+    const initialSettings = sanitizeForGlobal(globalSettings);
     for (const entry of newEntries) {
-      await processSingleItem(entry, globalSettings);
+      await processSingleItem(entry, initialSettings);
     }
     setIsProcessingAll(false);
   };
@@ -123,11 +144,24 @@ export default function RetocApp({ setActiveTab }) {
       updated.outputFormat = value ? 'image/png' : 'image/jpeg';
     }
 
+    // Si s'ajusten paràmetres de retall de fons o punts manuals, sortim del mode "Estendre fons original"
+    if (
+      key === 'bgTolerance' ||
+      key === 'shadowCleanup' ||
+      key === 'edgeFeather' ||
+      key === 'manualBgPoints' ||
+      key === 'manualFgPoints'
+    ) {
+      updated.removeBackground = true;
+      updated.extendEdgesToSquare = false;
+    }
+
     if (applyToAll || !selectedItem) {
       setGlobalSettings(updated);
       setItems((prev) => prev.map((it) => ({ ...it, customSettings: null })));
     } else {
-      setGlobalSettings(updated);
+      // No filtrar mai paràmetres exclusius d'una sola foto (extendEdgesToSquare, pan, zoom, punts) a globalSettings
+      setGlobalSettings(sanitizeForGlobal(updated));
       setItems((prev) =>
         prev.map((it) => (it.id === selectedItem.id ? { ...it, customSettings: updated } : it))
       );
@@ -139,8 +173,14 @@ export default function RetocApp({ setActiveTab }) {
   const handleReprocessAll = async () => {
     if (items.length === 0) return;
     setIsProcessingAll(true);
-    const settingsToApply = { ...activeSettings, manualSamplePoint: null };
-    setGlobalSettings(settingsToApply);
+    const settingsToApply = {
+      ...activeSettings,
+      manualSamplePoint: null,
+      manualBgPoints: [],
+      manualFgPoints: [],
+    };
+    setGlobalSettings(sanitizeForGlobal(settingsToApply));
+    setItems((prev) => prev.map((it) => ({ ...it, customSettings: settingsToApply })));
     for (const item of items) {
       await processSingleItem(item, settingsToApply);
     }
@@ -232,8 +272,10 @@ export default function RetocApp({ setActiveTab }) {
     const updated = {
       ...activeSettings,
       ...preset.settings,
+      removeBackground: true,
+      extendEdgesToSquare: false,
     };
-    setGlobalSettings(updated);
+    setGlobalSettings(sanitizeForGlobal(updated));
     if (selectedItem) {
       setItems((prev) =>
         prev.map((it) => (it.id === selectedItem.id ? { ...it, customSettings: updated } : it))
@@ -1165,34 +1207,108 @@ export default function RetocApp({ setActiveTab }) {
                     <input
                       type="checkbox"
                       checked={activeSettings.removeBackground}
-                      onChange={(e) => handleUpdateSetting('removeBackground', e.target.checked)}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        const updated = {
+                          ...activeSettings,
+                          removeBackground: checked,
+                          extendEdgesToSquare: checked ? false : activeSettings.extendEdgesToSquare,
+                        };
+                        if (selectedItem) {
+                          setItems((prev) =>
+                            prev.map((it) =>
+                              it.id === selectedItem.id ? { ...it, customSettings: updated } : it
+                            )
+                          );
+                          processSingleItem(selectedItem, updated);
+                        } else {
+                          setGlobalSettings(updated);
+                        }
+                      }}
                       className="accent-amber-500 rounded cursor-pointer"
                     />
                     <span className={isDark ? 'text-slate-300' : 'text-slate-700'}>Treure el fons original</span>
                   </label>
                 </div>
 
+                {activeSettings.extendEdgesToSquare && (
+                  <div
+                    className={`p-2.5 rounded-xl border text-[11px] flex items-center justify-between gap-2 ${
+                      isDark
+                        ? 'bg-amber-500/10 border-amber-500/30 text-amber-300'
+                        : 'bg-amber-50 border-amber-300 text-amber-900'
+                    }`}
+                  >
+                    <span>
+                      Mode <strong>Mantenir amplada i reomplir alçada</strong> actiu en aquesta foto.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const updated = {
+                          ...activeSettings,
+                          extendEdgesToSquare: false,
+                          removeBackground: true,
+                        };
+                        if (selectedItem) {
+                          setItems((prev) =>
+                            prev.map((it) =>
+                              it.id === selectedItem.id ? { ...it, customSettings: updated } : it
+                            )
+                          );
+                          processSingleItem(selectedItem, updated);
+                        } else {
+                          setGlobalSettings(sanitizeForGlobal(updated));
+                        }
+                      }}
+                      className="px-2 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold shrink-0 cursor-pointer"
+                    >
+                      Desactivar
+                    </button>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-2 gap-2">
                   {PRESET_BACKGROUNDS.map((preset) => {
                     const isSelected = preset.transparent
                       ? activeSettings.transparentBg
                       : !activeSettings.transparentBg &&
-                        String(activeSettings.bgColorHex).toUpperCase() === preset.hex;
+                        String(activeSettings.bgColorHex).toUpperCase() === preset.hex &&
+                        Boolean(activeSettings.bgGradient) === Boolean(preset.gradient);
                     return (
                       <button
                         key={preset.id}
                         type="button"
                         onClick={() => {
                           if (preset.transparent) {
-                            handleUpdateSetting('transparentBg', true);
+                            const updated = {
+                              ...activeSettings,
+                              removeBackground: true,
+                              extendEdgesToSquare: false,
+                              transparentBg: true,
+                              outputFormat: 'image/png',
+                            };
+                            setGlobalSettings(sanitizeForGlobal(updated));
+                            if (selectedItem) {
+                              setItems((prev) =>
+                                prev.map((it) =>
+                                  it.id === selectedItem.id ? { ...it, customSettings: updated } : it
+                                )
+                              );
+                              processSingleItem(selectedItem, updated);
+                            }
                           } else {
                             const updated = {
                               ...activeSettings,
+                              removeBackground: true,
+                              extendEdgesToSquare: false,
                               transparentBg: false,
                               bgColorHex: preset.hex,
+                              bgColorHexEnd: preset.hexEnd || null,
+                              bgGradient: Boolean(preset.gradient),
                               outputFormat: 'image/jpeg',
                             };
-                            setGlobalSettings(updated);
+                            setGlobalSettings(sanitizeForGlobal(updated));
                             if (selectedItem) {
                               setItems((prev) =>
                                 prev.map((it) =>
@@ -1217,8 +1333,10 @@ export default function RetocApp({ setActiveTab }) {
                             backgroundColor: preset.transparent ? 'transparent' : preset.hex,
                             backgroundImage: preset.transparent
                               ? 'linear-gradient(45deg, #ccc 25%, transparent 25%), linear-gradient(-45deg, #ccc 25%, transparent 25%)'
-                              : undefined,
-                            backgroundSize: '8px 8px',
+                              : preset.gradient && preset.hexEnd
+                                ? `radial-gradient(circle, ${preset.hex} 10%, ${preset.hexEnd} 100%)`
+                                : undefined,
+                            backgroundSize: preset.transparent ? '8px 8px' : undefined,
                           }}
                         />
                         <span className={`truncate text-[11px] ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
@@ -1228,6 +1346,70 @@ export default function RetocApp({ setActiveTab }) {
                     );
                   })}
                 </div>
+
+                {/* Selector de color lliure + toggle Degradat d'estudi */}
+                {!activeSettings.transparentBg && (
+                  <div className={`p-2.5 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-[11px] ${
+                    isDark ? 'bg-slate-950/60 border-slate-800 text-slate-300' : 'bg-slate-50 border-slate-200 text-slate-700'
+                  }`}>
+                    <label className="flex items-center gap-2 cursor-pointer font-semibold">
+                      <input
+                        type="color"
+                        value={activeSettings.bgColorHex || '#E8E6E7'}
+                        onChange={(e) => {
+                          const updated = {
+                            ...activeSettings,
+                            removeBackground: true,
+                            extendEdgesToSquare: false,
+                            transparentBg: false,
+                            bgColorHex: e.target.value.toUpperCase(),
+                            bgColorHexEnd: null,
+                            outputFormat: 'image/jpeg',
+                          };
+                          setGlobalSettings(sanitizeForGlobal(updated));
+                          if (selectedItem) {
+                            setItems((prev) =>
+                              prev.map((it) =>
+                                it.id === selectedItem.id ? { ...it, customSettings: updated } : it
+                              )
+                            );
+                            processSingleItem(selectedItem, updated);
+                          }
+                        }}
+                        className="w-6 h-6 rounded border border-slate-400 cursor-pointer bg-transparent p-0"
+                        title="Escollir qualsevol color personalitzat"
+                      />
+                      <span>Color lliure</span>
+                      <span className="font-mono opacity-65">{activeSettings.bgColorHex}</span>
+                    </label>
+
+                    <label className="flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(activeSettings.bgGradient)}
+                        onChange={(e) => {
+                          const updated = {
+                            ...activeSettings,
+                            removeBackground: true,
+                            extendEdgesToSquare: false,
+                            bgGradient: e.target.checked,
+                          };
+                          setGlobalSettings(sanitizeForGlobal(updated));
+                          if (selectedItem) {
+                            setItems((prev) =>
+                              prev.map((it) =>
+                                it.id === selectedItem.id ? { ...it, customSettings: updated } : it
+                              )
+                            );
+                            processSingleItem(selectedItem, updated);
+                          }
+                        }}
+                        className="accent-amber-500 rounded cursor-pointer"
+                      />
+                      <span>Degradat d'estudi</span>
+                    </label>
+                  </div>
+                )}
 
                 {activeSettings.removeBackground && (
                   <div className="space-y-3 pt-2">
@@ -1287,7 +1469,7 @@ export default function RetocApp({ setActiveTab }) {
 
               {/* 2. FORMAT 1:1 I CENTRATGE DE LA PEÇA */}
               <div className="space-y-3 pt-3 border-t border-slate-500/20">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
                   <label className={`text-xs font-bold ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
                     2. Enquadrament 1:1 i Centratge (1000×1000 px)
                   </label>
@@ -1301,6 +1483,45 @@ export default function RetocApp({ setActiveTab }) {
                     <span className={isDark ? 'text-slate-300' : 'text-slate-700'}>Auto-centrar peça</span>
                   </label>
                 </div>
+
+                {/* Mode Màgic: Mantenir 100% amplada i estendre el fons real per omplir a 1:1 */}
+                <label className={`p-2.5 rounded-xl border flex items-start gap-2.5 cursor-pointer transition-all ${
+                  activeSettings.extendEdgesToSquare
+                    ? 'border-amber-500 bg-amber-500/15 ring-1 ring-amber-500/30'
+                    : (isDark ? 'border-slate-800 bg-slate-950/60 hover:border-slate-700' : 'border-slate-200 bg-slate-50 hover:border-slate-300')
+                }`}>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(activeSettings.extendEdgesToSquare)}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      const updated = {
+                        ...activeSettings,
+                        extendEdgesToSquare: checked,
+                        removeBackground: !checked,
+                      };
+                      if (selectedItem) {
+                        setItems((prev) =>
+                          prev.map((it) =>
+                            it.id === selectedItem.id ? { ...it, customSettings: updated } : it
+                          )
+                        );
+                        processSingleItem(selectedItem, updated);
+                      } else {
+                        setGlobalSettings(updated);
+                      }
+                    }}
+                    className="accent-amber-500 rounded cursor-pointer mt-0.5 shrink-0"
+                  />
+                  <div className="text-[11px] leading-snug">
+                    <span className={`font-bold block ${isDark ? 'text-amber-300' : 'text-amber-800'}`}>
+                      ✨ Mantenir amplada i reomplir alçada a 1:1
+                    </span>
+                    <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>
+                      Conserva la foto sencera amb les seves ombres reals i estén suaument el fons superior/inferior fins a quadrar 1:1 sense costures.
+                    </span>
+                  </div>
+                </label>
 
                 <div>
                   <div className="flex justify-between text-[11px] mb-1">

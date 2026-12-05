@@ -4,6 +4,10 @@ export function getDirectLink(type, id) {
     return `${origin}?projecte=${encodeURIComponent(id)}`;
   } else if (type === 'producte') {
     return `${origin}?producte=${encodeURIComponent(id)}`;
+  } else if (type === 'gamma') {
+    return `${origin}?gamma=${encodeURIComponent(id)}`;
+  } else if (type === 'familia') {
+    return `${origin}?familia=${encodeURIComponent(id)}`;
   } else if (type === 'seccio') {
     return `${origin}?seccio=${encodeURIComponent(id)}`;
   }

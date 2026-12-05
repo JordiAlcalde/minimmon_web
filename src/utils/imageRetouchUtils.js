@@ -10,13 +10,17 @@
 // Color de mostra escollit per defecte (extret de la mostra oficial: RGB 232, 230, 231 -> #E8E6E7)
 export const DEFAULT_SWATCH_BG_HEX = '#E8E6E7';
 export const DEFAULT_TARGET_SIZE = 1000;
-export const RETOUCH_ALGO_VERSION = 6;
+export const RETOUCH_ALGO_VERSION = 8;
 
 export const PRESET_BACKGROUNDS = [
-  { id: 'mostra', label: 'Mostra Mínim Món (#E8E6E7)', hex: '#E8E6E7', transparent: false },
-  { id: 'atelier', label: 'Crema Atelier (#F5F2EB)', hex: '#F5F2EB', transparent: false },
-  { id: 'blanc', label: 'Blanc Pur (#FFFFFF)', hex: '#FFFFFF', transparent: false },
-  { id: 'transparent', label: 'Fons Transparent (PNG)', hex: null, transparent: true },
+  { id: 'mostra', label: 'Mostra Mínim Món (#E8E6E7)', hex: '#E8E6E7', transparent: false, gradient: false },
+  { id: 'taller', label: 'Crema Taller (#F5F2EB)', hex: '#F5F2EB', transparent: false, gradient: false },
+  { id: 'blanc', label: 'Blanc Pur (#FFFFFF)', hex: '#FFFFFF', transparent: false, gradient: false },
+  { id: 'transparent', label: 'Fons Transparent (PNG)', hex: null, transparent: true, gradient: false },
+  { id: 'lsh_molsa', label: 'LSH Verd Molsa (Degradat)', hex: '#7A9175', hexEnd: '#4B5E47', transparent: false, gradient: true },
+  { id: 'lsh_terra', label: 'LSH Terra / Cacau (Degradat)', hex: '#9A7D71', hexEnd: '#634B42', transparent: false, gradient: true },
+  { id: 'blau_pissarra', label: 'Blau Pissarra Estudi (Degradat)', hex: '#768C9E', hexEnd: '#495C6C', transparent: false, gradient: true },
+  { id: 'gris_estudi', label: 'Gris Estudi Fosc (Degradat)', hex: '#6B7075', hexEnd: '#3E4246', transparent: false, gradient: true },
 ];
 
 export const RETOUCH_PRESETS = [
@@ -80,6 +84,9 @@ export const DEFAULT_RETOUCH_SETTINGS = {
   warmth: 2,               // To càlid natural de la fusta de til·ler (-30 a +30)
   sharpness: 12,           // Nitidesa / detall del gravat làser (0 a 50)
   bgColorHex: DEFAULT_SWATCH_BG_HEX,
+  bgColorHexEnd: null,
+  bgGradient: false,
+  extendEdgesToSquare: false,
   transparentBg: false,
   outputFormat: 'image/jpeg', // 'image/jpeg' | 'image/webp' | 'image/png'
   outputQuality: 0.88,     // Qualitat per rebaixar el volum del fitxer mantenint nitidesa
@@ -244,7 +251,7 @@ function buildBackgroundFields(data, width, height) {
       vertField[idx3 + 2] = topEdge[x3 + 2] * (1 - uY) + botEdge[x3 + 2] * uY;
     }
   }
-  return { bgField, vertField, isNeutralBackdrop, isBottomTableMargin, avgTopRB, avgTopLuma };
+  return { bgField, vertField, isNeutralBackdrop, isBottomTableMargin, avgTopRB, avgTopLuma, avgLeftRB };
 }
 
 /**
@@ -321,7 +328,7 @@ export function computeForegroundMask(imageData, settings) {
   const bgTolerance = Math.max(4, Number(settings.bgTolerance ?? 32));
   const shadowCleanup = Math.max(0, Number(settings.shadowCleanup ?? 28));
 
-  const { bgField, vertField, isNeutralBackdrop, isBottomTableMargin, avgTopRB, avgTopLuma } = buildBackgroundFields(data, width, height);
+  const { bgField, vertField, isNeutralBackdrop, isBottomTableMargin, avgTopRB, avgTopLuma, avgLeftRB } = buildBackgroundFields(data, width, height);
   const distMap = new Float32Array(totalPixels);
 
   for (let i = 0; i < totalPixels; i++) {
@@ -636,11 +643,18 @@ export function computeForegroundMask(imageData, settings) {
         }
       }
 
+      const touchesTop = cMinY <= 2;
+      const touchesBottom = cMaxY >= height - 3;
+      const touchesLeft = cMinX <= 2;
+      const touchesRight = cMaxX >= width - 3;
+
+      // Només considerem franja de vora de taula/foli si realment TOCA el marge exterior de la foto
+      // (així mai no esborrem una peça petita situada a prop d'un extrem en fotos de múltiples peces)
       const isPeripheralMarginStrip =
-        cMinY >= Math.round(height * 0.76) ||
-        cMaxY <= Math.round(height * 0.18) ||
-        cMinX >= Math.round(width * 0.85) ||
-        cMaxX <= Math.round(width * 0.15);
+        (touchesBottom && cMinY >= Math.round(height * 0.80)) ||
+        (touchesTop && cMaxY <= Math.round(height * 0.18)) ||
+        (touchesRight && cMinX >= Math.round(width * 0.86)) ||
+        (touchesLeft && cMaxX <= Math.round(width * 0.14));
 
       if (!isPeripheralMarginStrip && comp.length > maxCentralCompSize) {
         maxCentralCompSize = comp.length;
@@ -651,12 +665,10 @@ export function computeForegroundMask(imageData, settings) {
   }
 
   for (let cIdx = 0; cIdx < fgComponents.length; cIdx++) {
-    const { comp, isPeripheralMarginStrip, cMinY } = fgComponents[cIdx];
-    const isDetachedBottomStrip = cMinY >= Math.round(height * 0.76) && maxCentralCompSize > minComponentSize * 2;
+    const { comp, isPeripheralMarginStrip } = fgComponents[cIdx];
     if (
       comp.length < minComponentSize ||
-      (isPeripheralMarginStrip && maxCentralCompSize > minComponentSize * 2) ||
-      isDetachedBottomStrip
+      (isPeripheralMarginStrip && maxCentralCompSize > minComponentSize * 2)
     ) {
       for (let k = 0; k < comp.length; k++) mask[comp[k]] = 0;
     }
@@ -1084,10 +1096,29 @@ export async function processMinimMonImage(source, customSettings = {}) {
   outCtx.imageSmoothingEnabled = true;
   outCtx.imageSmoothingQuality = 'high';
 
-  // Pintar el fons amb el color de la mostra (#E8E6E7 per defecte) si no és transparent
+  // Pintar el fons (sòlid o degradat radial d'estudi) si no és transparent
   const isTransparent = Boolean(settings.transparentBg && settings.removeBackground);
   if (!isTransparent) {
-    outCtx.fillStyle = settings.bgColorHex || DEFAULT_SWATCH_BG_HEX;
+    const baseHex = settings.bgColorHex || DEFAULT_SWATCH_BG_HEX;
+    if (settings.bgGradient) {
+      let endHex = settings.bgColorHexEnd;
+      if (!endHex) {
+        const rgb = hexToRgb(baseHex);
+        const factor = 0.68;
+        const r2 = Math.max(0, Math.round(rgb.r * factor));
+        const g2 = Math.max(0, Math.round(rgb.g * factor));
+        const b2 = Math.max(0, Math.round(rgb.b * factor));
+        endHex = `rgb(${r2}, ${g2}, ${b2})`;
+      }
+      const cx = targetSize * 0.5;
+      const cy = targetSize * 0.46;
+      const grad = outCtx.createRadialGradient(cx, cy, targetSize * 0.08, cx, cy, targetSize * 0.72);
+      grad.addColorStop(0, baseHex);
+      grad.addColorStop(1, endHex);
+      outCtx.fillStyle = grad;
+    } else {
+      outCtx.fillStyle = baseHex;
+    }
     outCtx.fillRect(0, 0, targetSize, targetSize);
   } else {
     outCtx.clearRect(0, 0, targetSize, targetSize);
@@ -1098,19 +1129,113 @@ export async function processMinimMonImage(source, customSettings = {}) {
   const usableBox = targetSize * (1 - marginRatio * 2);
   const maxObjDim = Math.max(bounds.objWidth, bounds.objHeight, 1);
 
-  let scale = settings.autoCenterObject
-    ? usableBox / maxObjDim
-    : Math.max(targetSize / workW, targetSize / workH);
+  const isExtendMode = Boolean(settings.extendEdgesToSquare && !settings.removeBackground);
+  let scale;
+  if (isExtendMode) {
+    // Mantenir el 100% de l'amplada (o alçada) sense retallar res
+    scale = Math.min(targetSize / workW, targetSize / workH);
+  } else {
+    scale = settings.autoCenterObject
+      ? usableBox / maxObjDim
+      : Math.max(targetSize / workW, targetSize / workH);
+  }
 
   scale *= Number(settings.zoomOffset || 1);
 
   const drawW = workW * scale;
   const drawH = workH * scale;
 
-  const drawX = (targetSize / 2) - (bounds.centerX * scale) + Number(settings.panX || 0);
-  const drawY = (targetSize / 2) - (bounds.centerY * scale) + Number(settings.panY || 0);
+  const drawX = isExtendMode
+    ? (targetSize - drawW) / 2 + Number(settings.panX || 0)
+    : (targetSize / 2) - (bounds.centerX * scale) + Number(settings.panX || 0);
+  const drawY = isExtendMode
+    ? (targetSize - drawH) / 2 + Number(settings.panY || 0)
+    : (targetSize / 2) - (bounds.centerY * scale) + Number(settings.panY || 0);
 
-  outCtx.drawImage(workCanvas, drawX, drawY, drawW, drawH);
+  if (isExtendMode && !isTransparent) {
+    // Mode Màgic 1:1: estendre suaument les franges reals de les vores de la foto per reomplir l'alçada (o amplada) sense costures
+    const stripH = Math.max(6, Math.round(workH * 0.08));
+    const stripW = Math.max(6, Math.round(workW * 0.08));
+    const overlap = 18;
+
+    outCtx.save();
+    outCtx.filter = 'blur(12px)';
+    // Franja superior (si queda espai a dalt)
+    if (drawY > 0) {
+      outCtx.drawImage(
+        workCanvas,
+        0, 0, workW, stripH,
+        drawX - 20, -20, drawW + 40, drawY + overlap + 20
+      );
+    }
+    // Franja inferior (si queda espai a baix)
+    if (drawY + drawH < targetSize) {
+      const botY = drawY + drawH;
+      outCtx.drawImage(
+        workCanvas,
+        0, workH - stripH, workW, stripH,
+        drawX - 20, botY - overlap, drawW + 40, (targetSize - botY) + overlap + 20
+      );
+    }
+    // Franja esquerra (si és vertical i queda espai a l'esquerra)
+    if (drawX > 0) {
+      outCtx.drawImage(
+        workCanvas,
+        0, 0, stripW, workH,
+        -20, drawY - 20, drawX + overlap + 20, drawH + 40
+      );
+    }
+    // Franja dreta (si és vertical i queda espai a la dreta)
+    if (drawX + drawW < targetSize) {
+      const rightX = drawX + drawW;
+      outCtx.drawImage(
+        workCanvas,
+        workW - stripW, 0, stripW, workH,
+        rightX - overlap, drawY - 20, (targetSize - rightX) + overlap + 20, drawH + 40
+      );
+    }
+    outCtx.restore();
+
+    // Fusionar suaument les vores de la foto original sobre el fons estès perquè no es noti cap línia
+    const featherCanvas = document.createElement('canvas');
+    featherCanvas.width = Math.max(1, Math.round(drawW));
+    featherCanvas.height = Math.max(1, Math.round(drawH));
+    const fCtx = featherCanvas.getContext('2d');
+    fCtx.imageSmoothingEnabled = true;
+    fCtx.imageSmoothingQuality = 'high';
+    fCtx.drawImage(workCanvas, 0, 0, featherCanvas.width, featherCanvas.height);
+
+    const fadePx = Math.min(28, Math.round(Math.min(featherCanvas.width, featherCanvas.height) * 0.06));
+    fCtx.globalCompositeOperation = 'destination-in';
+
+    if (drawY > 0 || drawY + drawH < targetSize) {
+      const vGrad = fCtx.createLinearGradient(0, 0, 0, featherCanvas.height);
+      const stopTop = drawY > 0 ? Math.min(0.15, fadePx / featherCanvas.height) : 0;
+      const stopBot = drawY + drawH < targetSize ? Math.max(0.85, 1 - fadePx / featherCanvas.height) : 1;
+      vGrad.addColorStop(0, drawY > 0 ? 'rgba(0,0,0,0)' : 'rgba(0,0,0,1)');
+      if (stopTop > 0) vGrad.addColorStop(stopTop, 'rgba(0,0,0,1)');
+      if (stopBot < 1) vGrad.addColorStop(stopBot, 'rgba(0,0,0,1)');
+      vGrad.addColorStop(1, drawY + drawH < targetSize ? 'rgba(0,0,0,0)' : 'rgba(0,0,0,1)');
+      fCtx.fillStyle = vGrad;
+      fCtx.fillRect(0, 0, featherCanvas.width, featherCanvas.height);
+    }
+
+    if (drawX > 0 || drawX + drawW < targetSize) {
+      const hGrad = fCtx.createLinearGradient(0, 0, featherCanvas.width, 0);
+      const stopL = drawX > 0 ? Math.min(0.15, fadePx / featherCanvas.width) : 0;
+      const stopR = drawX + drawW < targetSize ? Math.max(0.85, 1 - fadePx / featherCanvas.width) : 1;
+      hGrad.addColorStop(0, drawX > 0 ? 'rgba(0,0,0,0)' : 'rgba(0,0,0,1)');
+      if (stopL > 0) hGrad.addColorStop(stopL, 'rgba(0,0,0,1)');
+      if (stopR < 1) hGrad.addColorStop(stopR, 'rgba(0,0,0,1)');
+      hGrad.addColorStop(1, drawX + drawW < targetSize ? 'rgba(0,0,0,0)' : 'rgba(0,0,0,1)');
+      fCtx.fillStyle = hGrad;
+      fCtx.fillRect(0, 0, featherCanvas.width, featherCanvas.height);
+    }
+
+    outCtx.drawImage(featherCanvas, drawX, drawY);
+  } else {
+    outCtx.drawImage(workCanvas, drawX, drawY, drawW, drawH);
+  }
 
   // Pas 5: Exportar amb pes reduït a 1000x1000 px
   const mimeType = isTransparent

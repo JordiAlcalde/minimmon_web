@@ -87,8 +87,8 @@ function detectInitialRouteFromUrl() {
     let detectedClientSlug = urlParams.get('client');
     if (!detectedClientSlug) {
       const reservedKeys = [
-        'projecte', 'producte', 'seccio', 'producc', 'projecc', 'posting',
-        'perfer', 'retoc', 'nfc', 'comanda', 'seguiment', 'lang', 'idioma'
+        'projecte', 'producte', 'gamma', 'familia', 'seccio', 'producc', 'projecc', 'posting',
+        'perfer', 'retoc', 'testing', 'nfc', 'comanda', 'seguiment', 'lang', 'idioma'
       ];
       for (const key of urlParams.keys()) {
         const k = key.toLowerCase().trim();
@@ -117,7 +117,7 @@ function detectInitialRouteFromUrl() {
     if (urlParams.get('projecc') !== null || seccioParam === 'projecc' || hash === '#projecc') return { tab: 'projecc', clientSlug: null, cachedPortal: null };
     if (urlParams.get('producc') !== null || seccioParam === 'producc' || hash === '#producc') return { tab: 'producc', clientSlug: null, cachedPortal: null };
     if (urlParams.get('projecte') || hash.startsWith('#projecte-')) return { tab: 'mons', clientSlug: null, cachedPortal: null };
-    if (urlParams.get('producte') || hash.startsWith('#producte-')) return { tab: 'regals', clientSlug: null, cachedPortal: null };
+    if (urlParams.get('producte') || urlParams.get('gamma') || urlParams.get('familia') || hash.startsWith('#producte-') || hash.startsWith('#gamma-')) return { tab: 'regals', clientSlug: null, cachedPortal: null };
     if (seccioParam) return { tab: seccioParam, clientSlug: null, cachedPortal: null };
   } catch (e) {}
   return { tab: 'inici', clientSlug: null, cachedPortal: null };
@@ -159,8 +159,8 @@ export default function App() {
       let detectedClientSlug = urlParams.get('client');
       if (!detectedClientSlug) {
         const reservedKeys = [
-          'projecte', 'producte', 'seccio', 'producc', 'projecc', 'posting', 
-          'perfer', 'testing', 'nfc', 'comanda', 'seguiment', 'lang', 'idioma'
+          'projecte', 'producte', 'gamma', 'familia', 'seccio', 'producc', 'projecc', 'posting', 
+          'perfer', 'retoc', 'testing', 'nfc', 'comanda', 'seguiment', 'lang', 'idioma'
         ];
         for (const key of urlParams.keys()) {
           const k = key.toLowerCase().trim();
@@ -191,6 +191,8 @@ export default function App() {
 
       const projectId = urlParams.get('projecte') || (hash.startsWith('#projecte-') ? hash.replace('#projecte-', '') : null);
       const productId = urlParams.get('producte') || (hash.startsWith('#producte-') ? hash.replace('#producte-', '') : null);
+      const gammaParam = urlParams.get('gamma') || (hash.startsWith('#gamma-') ? decodeURIComponent(hash.replace('#gamma-', '')) : null);
+      const familiaParam = urlParams.get('familia');
       const seccioParam = urlParams.get('seccio') || (hash.startsWith('#seccio-') ? hash.replace('#seccio-', '') : null);
       const isProduccDirect = urlParams.get('producc') !== null || seccioParam === 'producc' || hash === '#producc';
       const isProjeccDirect = urlParams.get('projecc') !== null || seccioParam === 'projecc' || hash === '#projecc';
@@ -270,6 +272,11 @@ export default function App() {
             setTimeout(() => el.classList.remove('ring-4', 'ring-primary/50'), 3500);
           }
         }, 600);
+      } else if (gammaParam || familiaParam) {
+        setActiveTab('regals');
+        if (window.location.hash) {
+          window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        }
       } else if (seccioParam) {
         setActiveTab(seccioParam);
         if (window.location.hash) {

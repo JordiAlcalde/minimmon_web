@@ -203,6 +203,19 @@ export default function RegalsCatalogSection({
   const [currentView, setCurrentView] = useState('catalog');
   const [selectedFamilia, setSelectedFamilia] = useState('Tots');
   const [selectedGamma, setSelectedGamma] = useState('Tots');
+  const [copiedFilterLink, setCopiedFilterLink] = useState(false);
+
+  const handleShareActiveFilter = async () => {
+    if (selectedGamma && selectedGamma !== 'Tots') {
+      await copyDirectLink('gamma', selectedGamma);
+    } else if (selectedFamilia && selectedFamilia !== 'Tots') {
+      await copyDirectLink('familia', selectedFamilia);
+    } else {
+      await copyDirectLink('seccio', 'regals');
+    }
+    setCopiedFilterLink(true);
+    setTimeout(() => setCopiedFilterLink(false), 2500);
+  };
 
   // Commutar automàticament a la vista de productes en escriure una cerca al Header i desplaçar a l'inici
   useEffect(() => {
@@ -256,14 +269,22 @@ export default function RegalsCatalogSection({
     }
   }, [catalogResetKey]);
 
-  // Control de deep linking per a productes directes (?producte=... / #producte-...)
+  // Control de deep linking per a productes, gammes i famílies (?producte=... / ?gamma=... / ?familia=...)
+  const appliedDeepLinkKeyRef = React.useRef('');
   useEffect(() => {
-    const checkProducteDeepLink = () => {
+    const checkCatalogDeepLink = (force = false) => {
       const urlParams = new URLSearchParams(window.location.search);
-      const hash = window.location.hash;
+      const hash = window.location.hash || '';
       const productId = urlParams.get('producte') || (hash.startsWith('#producte-') ? hash.replace('#producte-', '') : null);
+      const gammaParam = urlParams.get('gamma') || (hash.startsWith('#gamma-') ? decodeURIComponent(hash.replace('#gamma-', '')) : null);
+      const familiaParam = urlParams.get('familia');
+
+      const linkKey = `${productId || ''}|${gammaParam || ''}|${familiaParam || ''}`;
+      if (!linkKey || linkKey === '||') return;
 
       if (productId) {
+        if (!force && appliedDeepLinkKeyRef.current === `prod:${productId}:${dbProducts.length > 0 ? 'ready' : 'wait'}`) return;
+        appliedDeepLinkKeyRef.current = `prod:${productId}:${dbProducts.length > 0 ? 'ready' : 'wait'}`;
         setCurrentView('products');
         setSelectedFamilia('Tots');
         setSelectedGamma('Tots');
@@ -277,13 +298,63 @@ export default function RegalsCatalogSection({
             setTimeout(() => el.classList.remove('ring-4', 'ring-primary/60'), 4000);
           }
         }, 400);
+        return;
+      }
+
+      if (gammaParam) {
+        const readyTag = dbGammes.length > 0 ? 'ready' : 'wait';
+        const key = `gamma:${gammaParam}:${readyTag}`;
+        if (!force && appliedDeepLinkKeyRef.current === key) return;
+        appliedDeepLinkKeyRef.current = key;
+
+        const targetNorm = normalizeGammaName(gammaParam);
+        const matchedGamma = dbGammes.find(g =>
+          g && (
+            String(g.id || '') === gammaParam ||
+            String(g.nom || '').toLowerCase() === gammaParam.toLowerCase() ||
+            normalizeGammaName(g.nom) === targetNorm
+          )
+        );
+
+        let targetFamilia = 'Tots';
+        if (matchedGamma?.familiaNom) {
+          const matchedFam = dbFamilies.find(f =>
+            f?.nom && String(matchedGamma.familiaNom).toLowerCase().includes(String(f.nom).toLowerCase())
+          );
+          targetFamilia = matchedFam?.nom || matchedGamma.familiaNom;
+        }
+
+        setCurrentView('products');
+        setSelectedFamilia(targetFamilia);
+        setSelectedGamma(matchedGamma?.nom || gammaParam);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+
+      if (familiaParam) {
+        const readyTag = dbFamilies.length > 0 ? 'ready' : 'wait';
+        const key = `familia:${familiaParam}:${readyTag}`;
+        if (!force && appliedDeepLinkKeyRef.current === key) return;
+        appliedDeepLinkKeyRef.current = key;
+
+        const matchedFam = dbFamilies.find(f =>
+          f?.nom && String(f.nom).toLowerCase() === familiaParam.toLowerCase()
+        );
+        setCurrentView('products');
+        setSelectedFamilia(matchedFam?.nom || familiaParam);
+        setSelectedGamma('Tots');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
       }
     };
 
-    checkProducteDeepLink();
-    window.addEventListener('popstate', checkProducteDeepLink);
-    return () => window.removeEventListener('popstate', checkProducteDeepLink);
-  }, [dbProducts.length]);
+    checkCatalogDeepLink(false);
+    const onPopState = () => {
+      appliedDeepLinkKeyRef.current = '';
+      checkCatalogDeepLink(true);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [dbProducts.length, dbGammes.length, dbFamilies.length]);
 
   useEffect(() => {
     const qProd = query(collection(db, "productes"), orderBy("dataCreacio", "desc"));
@@ -697,6 +768,25 @@ export default function RegalsCatalogSection({
                             </button>
                           );
                         })}
+
+                        {/* Botó de compartir enllaç directe de la gamma (o família) activa */}
+                        <button
+                          type="button"
+                          onClick={handleShareActiveFilter}
+                          className="ml-auto px-3 py-1.5 bg-surface hover:bg-surface-container text-primary rounded-lg border border-outline/20 transition-all cursor-pointer shadow-2xs shrink-0 flex items-center gap-1.5 text-xs font-medium"
+                          title={
+                            selectedGamma !== 'Tots'
+                              ? `Copiar enllaç directe de la gamma «${selectedGamma}»`
+                              : `Copiar enllaç directe de «${selectedFamilia}»`
+                          }
+                        >
+                          {copiedFilterLink ? (
+                            <Check className="w-3.5 h-3.5 text-emerald-600" />
+                          ) : (
+                            <Share2 className="w-3.5 h-3.5 text-primary" />
+                          )}
+                          <span>{copiedFilterLink ? 'Copiat!' : 'Copiar enllaç'}</span>
+                        </button>
                       </div>
                     )}
                   </div>
