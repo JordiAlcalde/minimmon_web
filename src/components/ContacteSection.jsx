@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Instagram } from 'lucide-react';
 import { STITCH_CRAFTSMAN } from '../data/stitchData';
 import { db } from '../firebase';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
@@ -167,6 +168,23 @@ export default function ContacteSection() {
                 <div>
                   <p className="font-label-sm text-xs text-outline uppercase">Telèfon de contacte</p>
                   <p><a href={`tel:${STITCH_CRAFTSMAN.phone.replace(/\s+/g, '')}`} className="text-primary hover:underline font-mono">{STITCH_CRAFTSMAN.phone}</a></p>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3">
+                <Instagram className="w-5 h-5 text-primary mt-1 shrink-0" />
+                <div>
+                  <p className="font-label-sm text-xs text-outline uppercase">Instagram</p>
+                  <p>
+                    <a
+                      href="https://www.instagram.com/minimmon58/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-primary hover:underline inline-flex items-center gap-1.5"
+                    >
+                      <span className="notranslate" translate="no">@minimmon58</span>
+                    </a>
+                  </p>
                 </div>
               </div>
 

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Lock } from 'lucide-react';
+import { Lock, Instagram } from 'lucide-react';
 import { getCurrentLanguage, setLanguage } from '../utils/translator';
 
 export default function Footer({ setActiveTab, onOpenLegal }) {
@@ -106,6 +106,18 @@ export default function Footer({ setActiveTab, onOpenLegal }) {
               </p>
               <p>
                 <a className="hover:text-primary transition-colors" href="tel:+34699592326">+34 699 592 326</a>
+              </p>
+              <p className="pt-1">
+                <a
+                  className="inline-flex items-center gap-1.5 hover:text-primary transition-colors"
+                  href="https://www.instagram.com/minimmon58/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Seguir Mínim Món a Instagram"
+                >
+                  <Instagram className="w-4 h-4 shrink-0" />
+                  <span className="notranslate" translate="no">@minimmon58</span>
+                </a>
               </p>
             </div>
           </div>
