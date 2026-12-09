@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Lock, Instagram } from 'lucide-react';
 import { getCurrentLanguage, setLanguage } from '../utils/translator';
 
-export default function Footer({ setActiveTab, onOpenLegal }) {
+export default function Footer({ setActiveTab, onOpenLegal, showcaseMode = false }) {
   const [lang, setLang] = useState(() => getCurrentLanguage());
 
   const handleLanguageChange = (l) => {
@@ -87,8 +87,10 @@ export default function Footer({ setActiveTab, onOpenLegal }) {
 
           {/* Començar */}
           <div className="md:col-span-3">
-            <h3 className="font-headline-md text-primary mb-4 text-xl font-serif">Començar</h3>
-            <p className="font-body-md text-on-surface-variant">Encarrega una feina o</p>
+            <h3 className="font-headline-md text-primary mb-4 text-xl font-serif">{showcaseMode ? 'Parlem' : 'Començar'}</h3>
+            <p className="font-body-md text-on-surface-variant">
+              {showcaseMode ? 'Vols saber-ne més o compartir una idea?' : 'Encarrega una feina o'}
+            </p>
             <button 
               onClick={() => handleNavClick('contacte')}
               className="text-primary font-medium underline hover:text-primary-container transition-colors cursor-pointer mt-1"

@@ -6,7 +6,7 @@ import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { WhatsAppIcon, getWhatsAppLink } from './WhatsAppButton';
 import { sendTelegramNotification } from '../utils/telegramUtils';
 
-export default function ContacteSection() {
+export default function ContacteSection({ showcaseMode = false }) {
   const [submitted, setSubmitted] = useState(false);
   const [formData, setFormData] = useState({
     name: '',
@@ -49,7 +49,11 @@ export default function ContacteSection() {
             Comencem a xerrar
           </h1>
           <p className="font-body-lg text-body-lg text-on-surface-variant">
-            Parlar i connectar amb qui m'encarrega una feina és tan valuós com el resultat final.<br />Explica'm la teva idea sense cap compromís.
+            {showcaseMode ? (
+              <>Compartir idees i parlar de peces artesanals és el que dona sentit al taller.<br />Escriu-me si tens qualsevol pregunta o curiositat.</>
+            ) : (
+              <>Parlar i connectar amb qui m'encarrega una feina és tan valuós com el resultat final.<br />Explica'm la teva idea sense cap compromís.</>
+            )}
           </p>
         </div>
 
@@ -107,7 +111,7 @@ export default function ContacteSection() {
 
                 <div>
                   <label className="font-label-sm text-label-sm text-on-surface-variant uppercase mb-2 block" htmlFor="contact-message">
-                    Descriu la teva idea o encàrrec *
+                    {showcaseMode ? 'Explica\'m la teva idea o consulta *' : 'Descriu la teva idea o encàrrec *'}
                   </label>
                   <textarea
                     required
@@ -219,7 +223,11 @@ export default function ContacteSection() {
 
             <div className="bg-surface-container-lowest p-6 rounded border border-outline/10 text-xs text-on-surface-variant space-y-2">
               <p className="font-bold text-primary text-sm">Taller Artesanal <span className="notranslate" translate="no">Mínim Món</span></p>
-              <p>Treball privat sota comanda personalitzada. No es realitza producció en massa; cada peça rep dedicació artesana individual.</p>
+              <p>
+                {showcaseMode
+                  ? 'Creació artesanal al taller, peça a peça. No es realitza producció en massa; cada peça rep dedicació artesana individual.'
+                  : 'Treball privat sota comanda personalitzada. No es realitza producció en massa; cada peça rep dedicació artesana individual.'}
+              </p>
             </div>
           </div>
         </div>

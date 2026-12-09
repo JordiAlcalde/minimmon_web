@@ -132,6 +132,27 @@ export default function App() {
   const [isTrackingOpen, setIsTrackingOpen] = useState(false);
   const [trackingInitialRef, setTrackingInitialRef] = useState('');
   const [activeClientPortal, setActiveClientPortal] = useState(initialRoute.cachedPortal);
+  const [showcaseMode, setShowcaseMode] = useState(() => {
+    try {
+      return localStorage.getItem('minimmon_showcase_mode') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  // Sincronització en temps real del Mode Aparador (ocultar preus i compres al web públic) des de Firestore
+  useEffect(() => {
+    const unsub = onSnapshot(doc(db, "config", "storefront"), (snap) => {
+      const enabled = snap.exists() ? Boolean(snap.data()?.showcaseMode) : false;
+      setShowcaseMode(enabled);
+      try {
+        localStorage.setItem('minimmon_showcase_mode', enabled ? 'true' : 'false');
+      } catch {}
+    }, (err) => {
+      console.warn("Error llegint configuració de Mode Aparador:", err);
+    });
+    return () => unsub();
+  }, []);
 
   // Sincronització en temps real del mode per defecte de l'aplicació des de Firestore
   useEffect(() => {
@@ -338,6 +359,7 @@ export default function App() {
             setActiveTab={handleSelectTab} 
             catalogSearchQuery={catalogSearchQuery}
             setCatalogSearchQuery={setCatalogSearchQuery}
+            showcaseMode={showcaseMode}
             onOpenTracking={(ref) => {
               if (ref) setTrackingInitialRef(ref);
               setIsTrackingOpen(true);
@@ -367,6 +389,7 @@ export default function App() {
             catalogResetKey={catalogResetKey}
             catalogSearchQuery={catalogSearchQuery}
             setCatalogSearchQuery={setCatalogSearchQuery}
+            showcaseMode={showcaseMode}
           />
         )}
 
@@ -377,7 +400,7 @@ export default function App() {
         )}
 
         {activeTab === 'contacte' && (
-          <ContacteSection />
+          <ContacteSection showcaseMode={showcaseMode} />
         )}
 
         {(activeTab === 'gestio' || activeTab === 'privat' || activeTab === 'privada') && (
@@ -425,6 +448,7 @@ export default function App() {
         <Footer 
           setActiveTab={setActiveTab} 
           onOpenLegal={(title) => setLegalTitle(title)} 
+          showcaseMode={showcaseMode}
         />
       )}
 
@@ -443,13 +467,15 @@ export default function App() {
       {/* Floating WhatsApp Button */}
       {activeTab !== 'producc' && activeTab !== 'projecc' && activeTab !== 'posting' && activeTab !== 'perfer' && activeTab !== 'retoc' && activeTab !== 'testing' && activeTab !== 'client_portal' && <FloatingWhatsApp />}
 
-      {/* Budget Cart Drawer */}
-      <BudgetDrawer 
-        onOpenTracking={(ref) => {
-          if (ref) setTrackingInitialRef(ref);
-          setIsTrackingOpen(true);
-        }} 
-      />
+      {/* Budget Cart Drawer (actiu al web públic quan no és Mode Aparador, i sempre actiu als Portals Privats de Clients) */}
+      {(activeTab === 'client_portal' || !showcaseMode) && (
+        <BudgetDrawer 
+          onOpenTracking={(ref) => {
+            if (ref) setTrackingInitialRef(ref);
+            setIsTrackingOpen(true);
+          }} 
+        />
+      )}
 
       {/* Order Tracking Modal */}
       <OrderTrackingModal 

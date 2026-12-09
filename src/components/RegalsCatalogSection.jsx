@@ -189,7 +189,8 @@ export default function RegalsCatalogSection({
   setActiveTab, 
   catalogResetKey,
   catalogSearchQuery = '',
-  setCatalogSearchQuery = () => {}
+  setCatalogSearchQuery = () => {},
+  showcaseMode = false
 }) {
   const { addToCart } = useBudget();
   const [dbProducts, setDbProducts] = useState([]);
@@ -884,6 +885,7 @@ export default function RegalsCatalogSection({
                     <MiniProductCard
                       product={product}
                       dbEscandalls={dbEscandalls}
+                      showcaseMode={showcaseMode}
                       onClick={(selectedQty) => setActiveModalProduct({ ...product, initialQty: typeof selectedQty === 'number' ? selectedQty : 1 })}
                       onAddToCart={addToCart}
                     />
@@ -951,7 +953,7 @@ export default function RegalsCatalogSection({
                     onClick={() => { setActiveTab('contacte'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
                     className="bg-primary text-on-primary px-7 py-3 rounded-xl text-xs md:text-sm font-semibold hover:bg-primary-container transition-colors shadow-md cursor-pointer inline-flex items-center gap-2"
                   >
-                    <span>Demana la teva personalització</span>
+                    <span>{showcaseMode ? "Explica'ns la teva idea" : 'Demana la teva personalització'}</span>
                     <span className="material-symbols-outlined text-sm notranslate" translate="no">arrow_forward</span>
                   </button>
                 </div>
@@ -1048,6 +1050,12 @@ export default function RegalsCatalogSection({
                   dbEscandalls={dbEscandalls}
                   onSelectImageModal={setSelectedModalImage}
                   isModalView={true}
+                  showcaseMode={showcaseMode}
+                  onContactClick={() => {
+                    setActiveModalProduct(null);
+                    setActiveTab('contacte');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
                 />
               </ProductCardErrorBoundary>
             </div>
@@ -1074,7 +1082,7 @@ function isValidImagePath(str) {
 }
 
 // Subcomponent Mini-Fitxa neta per a la graella de 3 columnes
-export function MiniProductCard({ product, onClick, onAddToCart, dbEscandalls = [] }) {
+export function MiniProductCard({ product, onClick, onAddToCart, dbEscandalls = [], showcaseMode = false }) {
   const [addedToast, setAddedToast] = useState(false);
   const mainImage = product.imatgePrincipal || (Array.isArray(product.imatges) && product.imatges[0]) || product.imatge || '';
   const resolvedImg = resolveProducteMediaUrl(mainImage) || resolveMediaUrl('images/tots_productes.jpg');
@@ -1140,7 +1148,7 @@ export function MiniProductCard({ product, onClick, onAddToCart, dbEscandalls = 
               <Clock className="w-2.5 h-2.5 text-indigo-200" /> PROPERAMENT
             </span>
           )}
-          {sched.isOferta && (
+          {!showcaseMode && sched.isOferta && (
             <span className="absolute top-1 right-1 bg-emerald-800 text-emerald-100 font-bold text-[9px] px-1.5 py-0.5 rounded shadow-xs flex items-center gap-0.5">
               <Tag className="w-2.5 h-2.5 text-emerald-200" /> OFERTA
             </span>
@@ -1193,89 +1201,107 @@ export function MiniProductCard({ product, onClick, onAddToCart, dbEscandalls = 
 
       {/* Barra Inferior: Preu i Botó d'Acció en una sola línia */}
       <div className="mt-3.5 pt-2.5 border-t border-outline/10 flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap">
-        {sched.isOferta && sched.preuEfectiu ? (
-          <div className="flex items-baseline gap-1.5 min-w-0">
-            <span className="text-[10px] text-emerald-800 dark:text-emerald-400 uppercase tracking-wider font-mono font-bold whitespace-nowrap">
-              OFERTA:
-            </span>
-            <span className="font-sans text-xs sm:text-sm font-bold text-emerald-700 dark:text-emerald-400 tracking-tight whitespace-nowrap">
-              {Number(sched.preuEfectiu).toFixed(2).replace('.', ',')} €
-            </span>
-            <span className="text-[11px] text-outline line-through whitespace-nowrap">
-              {displayedPrice.toFixed(2).replace('.', ',')} €
-            </span>
+        {showcaseMode ? (
+          <div className="w-full flex items-center justify-end">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                if (onClick) onClick(1);
+              }}
+              className="px-3.5 py-1.5 bg-[#3D2B1F] text-white text-xs font-semibold rounded-xl hover:bg-primary-container transition-all duration-200 cursor-pointer shadow-2xs active:scale-95 flex items-center gap-1.5 shrink-0"
+            >
+              <span>Veure detalls</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
           </div>
         ) : (
-          <div className="flex items-baseline gap-1.5 min-w-0">
-            <span className="text-[10px] text-on-surface-variant/75 uppercase tracking-wider font-mono font-medium whitespace-nowrap">
-              {isPreuDesDe ? "PREU DES DE:" : (isBudgetRequired ? "Preu orientatiu:" : "PREU:")}
-            </span>
-            <span className={textPriceValue ? "font-sans text-xs font-semibold text-primary" : "font-sans text-xs sm:text-sm font-bold text-primary tracking-tight whitespace-nowrap"}>
-              {textPriceValue ? textPriceValue : (isZeroPrice ? "- - -" : `${displayedPrice.toFixed(2).replace('.', ',')} €`)}
-            </span>
-          </div>
-        )}
+          <>
+            {sched.isOferta && sched.preuEfectiu ? (
+              <div className="flex items-baseline gap-1.5 min-w-0">
+                <span className="text-[10px] text-emerald-800 dark:text-emerald-400 uppercase tracking-wider font-mono font-bold whitespace-nowrap">
+                  OFERTA:
+                </span>
+                <span className="font-sans text-xs sm:text-sm font-bold text-emerald-700 dark:text-emerald-400 tracking-tight whitespace-nowrap">
+                  {Number(sched.preuEfectiu).toFixed(2).replace('.', ',')} €
+                </span>
+                <span className="text-[11px] text-outline line-through whitespace-nowrap">
+                  {displayedPrice.toFixed(2).replace('.', ',')} €
+                </span>
+              </div>
+            ) : (
+              <div className="flex items-baseline gap-1.5 min-w-0">
+                <span className="text-[10px] text-on-surface-variant/75 uppercase tracking-wider font-mono font-medium whitespace-nowrap">
+                  {isPreuDesDe ? "PREU DES DE:" : (isBudgetRequired ? "Preu orientatiu:" : "PREU:")}
+                </span>
+                <span className={textPriceValue ? "font-sans text-xs font-semibold text-primary" : "font-sans text-xs sm:text-sm font-bold text-primary tracking-tight whitespace-nowrap"}>
+                  {textPriceValue ? textPriceValue : (isZeroPrice ? "- - -" : `${displayedPrice.toFixed(2).replace('.', ',')} €`)}
+                </span>
+              </div>
+            )}
 
-        {/* Botó segons si és properament, té personalització o és compra/pressupost */}
-        {sched.isProperament ? (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              if (onClick) onClick(1);
-            }}
-            className="px-3.5 py-1.5 bg-indigo-900 text-indigo-100 text-xs font-semibold rounded-xl hover:bg-indigo-800 transition-all duration-200 cursor-pointer shadow-2xs active:scale-95 flex items-center gap-1.5 shrink-0"
-          >
-            <Clock className="w-3.5 h-3.5 text-indigo-300" />
-            <span>Properament</span>
-          </button>
-        ) : sched.isArxivat ? (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              if (onClick) onClick(1);
-            }}
-            className="px-3.5 py-1.5 bg-stone-700 text-stone-200 text-xs font-semibold rounded-xl hover:bg-stone-600 transition-all duration-200 cursor-pointer shadow-2xs active:scale-95 flex items-center gap-1.5 shrink-0"
-          >
-            <span>Arxivat</span>
-          </button>
-        ) : hasCustomization ? (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              if (onClick) onClick(1);
-            }}
-            className="px-3.5 py-1.5 bg-[#3D2B1F] text-white text-xs font-semibold rounded-xl hover:bg-primary-container transition-all duration-200 cursor-pointer shadow-2xs active:scale-95 flex items-center gap-1.5 shrink-0"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-            <span>Personalitzar</span>
-          </button>
-        ) : isBudgetRequired ? (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              if (onClick) onClick(1);
-            }}
-            className="px-3.5 py-1.5 bg-[#3D2B1F] text-white text-xs font-semibold rounded-xl hover:bg-primary-container transition-all duration-200 cursor-pointer shadow-2xs active:scale-95 flex items-center gap-1.5 shrink-0"
-          >
-            <img src="/images/icon-pressupost.png" alt="" className="w-3.5 h-3.5 object-contain brightness-0 invert shrink-0" />
-            <span>Pressupost</span>
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              if (onClick) onClick(1);
-            }}
-            className="px-3.5 py-1.5 bg-[#3D2B1F] text-white text-xs font-semibold rounded-xl hover:bg-primary-container transition-all duration-200 cursor-pointer shadow-2xs active:scale-95 flex items-center gap-1.5 shrink-0"
-          >
-            <img src="/images/icon-cistella.png" alt="" className="w-3.5 h-3.5 object-contain brightness-0 invert shrink-0" />
-            <span>Afegir</span>
-          </button>
+            {/* Botó segons si és properament, té personalització o és compra/pressupost */}
+            {sched.isProperament ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (onClick) onClick(1);
+                }}
+                className="px-3.5 py-1.5 bg-indigo-900 text-indigo-100 text-xs font-semibold rounded-xl hover:bg-indigo-800 transition-all duration-200 cursor-pointer shadow-2xs active:scale-95 flex items-center gap-1.5 shrink-0"
+              >
+                <Clock className="w-3.5 h-3.5 text-indigo-300" />
+                <span>Properament</span>
+              </button>
+            ) : sched.isArxivat ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (onClick) onClick(1);
+                }}
+                className="px-3.5 py-1.5 bg-stone-700 text-stone-200 text-xs font-semibold rounded-xl hover:bg-stone-600 transition-all duration-200 cursor-pointer shadow-2xs active:scale-95 flex items-center gap-1.5 shrink-0"
+              >
+                <span>Arxivat</span>
+              </button>
+            ) : hasCustomization ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (onClick) onClick(1);
+                }}
+                className="px-3.5 py-1.5 bg-[#3D2B1F] text-white text-xs font-semibold rounded-xl hover:bg-primary-container transition-all duration-200 cursor-pointer shadow-2xs active:scale-95 flex items-center gap-1.5 shrink-0"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                <span>Personalitzar</span>
+              </button>
+            ) : isBudgetRequired ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (onClick) onClick(1);
+                }}
+                className="px-3.5 py-1.5 bg-[#3D2B1F] text-white text-xs font-semibold rounded-xl hover:bg-primary-container transition-all duration-200 cursor-pointer shadow-2xs active:scale-95 flex items-center gap-1.5 shrink-0"
+              >
+                <img src="/images/icon-pressupost.png" alt="" className="w-3.5 h-3.5 object-contain brightness-0 invert shrink-0" />
+                <span>Pressupost</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (onClick) onClick(1);
+                }}
+                className="px-3.5 py-1.5 bg-[#3D2B1F] text-white text-xs font-semibold rounded-xl hover:bg-primary-container transition-all duration-200 cursor-pointer shadow-2xs active:scale-95 flex items-center gap-1.5 shrink-0"
+              >
+                <img src="/images/icon-cistella.png" alt="" className="w-3.5 h-3.5 object-contain brightness-0 invert shrink-0" />
+                <span>Afegir</span>
+              </button>
+            )}
+          </>
         )}
       </div>
 
@@ -1323,7 +1349,7 @@ export class ProductCardErrorBoundary extends React.Component {
 }
 
 // Subcomponent per a cada Fitxa de Producte amb opcions de personalització i quantitat
-export function ProductCard({ product, onAddToCart, selectedGamma = 'Tots', dbGammes = [], dbEscandalls = [], onSelectImageModal, isModalView = false }) {
+export function ProductCard({ product, onAddToCart, selectedGamma = 'Tots', dbGammes = [], dbEscandalls = [], onSelectImageModal, isModalView = false, showcaseMode = false, onContactClick = null }) {
   const [isMoreInfoOpen, setIsMoreInfoOpen] = useState(false);
 
   // Trobar si aquest producte pertany a una Gamma amb dades comunes
@@ -1663,7 +1689,7 @@ export function ProductCard({ product, onAddToCart, selectedGamma = 'Tots', dbGa
               <span>PROPERAMENT</span>
             </div>
           )}
-          {sched.isOferta && (
+          {!showcaseMode && sched.isOferta && (
             <div className="absolute top-3 right-3 bg-emerald-900 text-emerald-100 font-bold font-sans text-[10px] px-2.5 py-1 rounded-full shadow-md flex items-center gap-1 z-10 border border-emerald-400/40">
               <Tag className="w-3 h-3 text-emerald-300" />
               <span>OFERTA TEMPORAL</span>
@@ -1868,7 +1894,7 @@ export function ProductCard({ product, onAddToCart, selectedGamma = 'Tots', dbGa
                     <div className="flex justify-between items-center text-xs">
                       <label className="font-medium text-on-surface-variant flex items-center gap-1.5 flex-wrap">
                         <span>{key}</span>
-                        {opcType !== 'desplegable' && singlePrice > 0 && (
+                        {!showcaseMode && opcType !== 'desplegable' && singlePrice > 0 && (
                           <span className="text-[10px] font-mono font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20">
                             +{singlePrice.toFixed(2).replace('.', ',')} €
                           </span>
@@ -1892,7 +1918,7 @@ export function ProductCard({ product, onAddToCart, selectedGamma = 'Tots', dbGa
                         {valorsStr.split(',').map((val, vIdx) => {
                           const trimmedVal = val.trim();
                           const itemPrice = Number(opc.preusValors?.[trimmedVal] || 0);
-                          const priceBadge = itemPrice > 0 ? ` (+${itemPrice.toFixed(2).replace('.', ',')} €)` : '';
+                          const priceBadge = !showcaseMode && itemPrice > 0 ? ` (+${itemPrice.toFixed(2).replace('.', ',')} €)` : '';
                           return (
                             <option key={vIdx} value={trimmedVal}>
                               {trimmedVal}{priceBadge}
@@ -2054,150 +2080,176 @@ Pots deixar-ho en blanc si ho prefereixes.`}
           </div>
         )}
 
-        {/* Preu o Preu Orientatiu */}
-        <div className="flex items-baseline gap-3 pt-3 border-t border-outline/10 flex-wrap">
-          <span className="text-xs uppercase font-mono tracking-wider text-on-surface-variant font-semibold">
-            {isBudgetRequired ? "PREU ORIENTATIU:" : (hasQtyPricing ? "PREU UNITARI:" : (isPreuDesDe ? "PREU DES DE:" : "PREU:"))}
-          </span>
-          <span className={textPriceValue ? "font-sans text-sm sm:text-base font-semibold text-primary" : "font-sans text-2xl sm:text-3xl font-bold text-primary tracking-tight"}>
-            {textPriceValue ? textPriceValue : (isZeroPrice ? "- - -" : `${finalUnitPrice.toFixed(2).replace('.', ',')} €`)}
-          </span>
-          {!isBudgetRequired && !isZeroPrice && (
-            <span className="text-xs text-on-surface-variant/80 font-mono">(IVA inclòs)</span>
-          )}
-          {!isBudgetRequired && !isZeroPrice && hasCustomization && !isPreuDesDe && !hasQtyPricing && currentSurcharge === 0 && (
-            <span className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/20 shadow-2xs">
-              <Sparkles className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-              <span>Personalització inclosa</span>
-            </span>
-          )}
-          {!isBudgetRequired && !isZeroPrice && quantity > 1 && (
-            <span className="text-xs font-mono font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
-              Total: {(finalUnitPrice * quantity).toFixed(2).replace('.', ',')} €
-            </span>
-          )}
-        </div>
-
-        {/* Trams de Preu per Quantitat */}
-        {hasQtyPricing && (
-          <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl space-y-1.5 font-mono text-xs">
-            <div className="font-bold text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
-              <Tag className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400" />
-              <span>Trams de preu per quantitat:</span>
-            </div>
-            <div className="pl-5 space-y-0.5 text-xs font-mono">
-              <p className={`flex items-center gap-2 transition-all ${quantity <= activeQtyThreshold ? 'text-black dark:text-white font-bold' : 'text-black/60 dark:text-white/60 font-normal'}`}>
-                <span>De 1 a {activeQtyThreshold} unitats = {priceTier1.toFixed(2).replace('.', ',')} €</span>
-                {quantity <= activeQtyThreshold && (
-                  <svg className="w-3 h-3 text-red-600 fill-current shrink-0 animate-fadeIn" viewBox="0 0 24 24">
-                    <polygon points="22,4 22,20 4,12" />
-                  </svg>
-                )}
-              </p>
-              <p className={`flex items-center gap-2 transition-all ${quantity > activeQtyThreshold ? 'text-black dark:text-white font-bold' : 'text-black/60 dark:text-white/60 font-normal'}`}>
-                <span>Més de {activeQtyThreshold} unitats = {priceTier2.toFixed(2).replace('.', ',')} €</span>
-                {quantity > activeQtyThreshold && (
-                  <svg className="w-3 h-3 text-red-600 fill-current shrink-0 animate-fadeIn" viewBox="0 0 24 24">
-                    <polygon points="22,4 22,20 4,12" />
-                  </svg>
-                )}
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* Quantitat i Observacions */}
-        <div className="space-y-3 pt-2">
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
-
-            {/* Quantitat */}
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-medium text-on-surface-variant uppercase font-mono">Quantitat:</span>
-              <div className="flex items-center border border-outline/25 rounded bg-surface">
+        {/* Preu, Trams i Bloc de Compra (ocults en Mode Aparador; substituïts per consulta discreta) */}
+        {showcaseMode ? (
+          <div className="space-y-4 pt-3 border-t border-outline/10">
+            {onContactClick && (
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-surface-container/60 p-4 rounded-xl border border-outline/15">
+                <p className="text-xs text-on-surface-variant leading-relaxed">
+                  Vols saber-ne més detalls o consultar alguna variant d'aquesta peça?
+                </p>
                 <button
                   type="button"
-                  onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                  className="p-2 hover:bg-surface-container text-primary transition-colors cursor-pointer"
+                  onClick={onContactClick}
+                  className="px-5 py-2.5 bg-primary text-on-primary text-xs font-semibold rounded-xl hover:bg-primary-container transition-colors shadow-xs cursor-pointer inline-flex items-center gap-1.5 shrink-0"
                 >
-                  <Minus className="w-3.5 h-3.5" />
-                </button>
-                <span className="px-3 text-xs font-mono font-semibold text-primary">{quantity}</span>
-                <button
-                  type="button"
-                  onClick={() => setQuantity(quantity + 1)}
-                  className="p-2 hover:bg-surface-container text-primary transition-colors cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
+                  <span>Contactar</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>
-            </div>
-
-            {/* Observacions individuals */}
-            <div className="flex-1">
-              <input
-                type="text"
-                placeholder="Vols afegir res més?"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                className="w-full bg-surface border border-outline/25 rounded px-3 py-2 text-xs text-primary outline-none focus:border-primary"
-              />
-            </div>
-          </div>
-
-          {/* Termini de lliurament o En estoc */}
-          {Number(product.estocActual || 0) > 0 ? (
-            <div className="flex items-center gap-2 text-xs font-mono pt-1 text-emerald-700 dark:text-emerald-400">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
-              <span>En estoc: <strong className="font-bold">Lliurament immediat (24/48h)</strong></span>
-            </div>
-          ) : (
-            <div className="flex items-center gap-1.5 text-xs text-on-surface-variant font-mono pt-1">
-              <Clock className="w-3.5 h-3.5 text-primary" />
-              <span>Termini de lliurament: <strong>{product.terminiFabricacio || product.terminiLliurament || '3 - 5 dies feiners'}</strong></span>
-            </div>
-          )}
-
-          {/* Botó Afegir a la Cistella o Demanar Pressupost */}
-          <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-4">
-            {sched.isProperament ? (
-              <div className="w-full sm:w-auto bg-indigo-950/80 text-indigo-200 border border-indigo-500/40 px-6 py-3.5 rounded font-body-md text-sm flex items-center justify-center gap-2.5 shadow-sm">
-                <Clock className="w-4 h-4 text-indigo-400 shrink-0" />
-                <span>Properament disponible ({sched.scheduledSummary || 'Llançament proper'})</span>
-              </div>
-            ) : sched.isArxivat ? (
-              <div className="w-full sm:w-auto bg-stone-900/80 text-stone-300 border border-stone-600/40 px-6 py-3.5 rounded font-body-md text-sm flex items-center justify-center gap-2.5 shadow-sm">
-                <span>Edició fora de temporada</span>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={handleAdd}
-                className="w-full sm:w-auto bg-primary text-on-primary px-8 py-3.5 rounded font-body-md text-sm hover:bg-primary-container transition-colors shadow-md flex items-center justify-center gap-2.5 cursor-pointer"
-              >
-                {isBudgetRequired ? (
-                  <>
-                    <img src="/images/icon-pressupost.png" alt="" className="w-5 h-5 object-contain brightness-0 invert shrink-0" />
-                    <span>Demanar pressupost</span>
-                  </>
-                ) : (
-                  <>
-                    <img src="/images/icon-cistella.png" alt="" className="w-5 h-5 object-contain brightness-0 invert shrink-0" />
-                    <span>Afegir a la cistella</span>
-                  </>
-                )}
-              </button>
             )}
 
-            {addedToast && (
-              <span className="text-xs text-emerald-800 dark:text-emerald-300 font-semibold flex items-center gap-1 animate-fadeIn">
-                <Check className="w-4 h-4" /> {isBudgetRequired ? 'Afegit a la sol·licitud de pressupost!' : 'Afegit a la teva cistella!'}
+            {/* Secció de Valoracions i Comentaris del Producte */}
+            <CommentsSection targetId={product.id} targetType="producte" targetTitol={product.nom} />
+          </div>
+        ) : (
+          <>
+            {/* Preu o Preu Orientatiu */}
+            <div className="flex items-baseline gap-3 pt-3 border-t border-outline/10 flex-wrap">
+              <span className="text-xs uppercase font-mono tracking-wider text-on-surface-variant font-semibold">
+                {isBudgetRequired ? "PREU ORIENTATIU:" : (hasQtyPricing ? "PREU UNITARI:" : (isPreuDesDe ? "PREU DES DE:" : "PREU:"))}
               </span>
-            )}
-          </div>
+              <span className={textPriceValue ? "font-sans text-sm sm:text-base font-semibold text-primary" : "font-sans text-2xl sm:text-3xl font-bold text-primary tracking-tight"}>
+                {textPriceValue ? textPriceValue : (isZeroPrice ? "- - -" : `${finalUnitPrice.toFixed(2).replace('.', ',')} €`)}
+              </span>
+              {!isBudgetRequired && !isZeroPrice && (
+                <span className="text-xs text-on-surface-variant/80 font-mono">(IVA inclòs)</span>
+              )}
+              {!isBudgetRequired && !isZeroPrice && hasCustomization && !isPreuDesDe && !hasQtyPricing && currentSurcharge === 0 && (
+                <span className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/20 shadow-2xs">
+                  <Sparkles className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                  <span>Personalització inclosa</span>
+                </span>
+              )}
+              {!isBudgetRequired && !isZeroPrice && quantity > 1 && (
+                <span className="text-xs font-mono font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
+                  Total: {(finalUnitPrice * quantity).toFixed(2).replace('.', ',')} €
+                </span>
+              )}
+            </div>
 
-          {/* Secció de Valoracions i Comentaris del Producte */}
-          <CommentsSection targetId={product.id} targetType="producte" targetTitol={product.nom} />
-        </div>
+            {/* Trams de Preu per Quantitat */}
+            {hasQtyPricing && (
+              <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl space-y-1.5 font-mono text-xs">
+                <div className="font-bold text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
+                  <Tag className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400" />
+                  <span>Trams de preu per quantitat:</span>
+                </div>
+                <div className="pl-5 space-y-0.5 text-xs font-mono">
+                  <p className={`flex items-center gap-2 transition-all ${quantity <= activeQtyThreshold ? 'text-black dark:text-white font-bold' : 'text-black/60 dark:text-white/60 font-normal'}`}>
+                    <span>De 1 a {activeQtyThreshold} unitats = {priceTier1.toFixed(2).replace('.', ',')} €</span>
+                    {quantity <= activeQtyThreshold && (
+                      <svg className="w-3 h-3 text-red-600 fill-current shrink-0 animate-fadeIn" viewBox="0 0 24 24">
+                        <polygon points="22,4 22,20 4,12" />
+                      </svg>
+                    )}
+                  </p>
+                  <p className={`flex items-center gap-2 transition-all ${quantity > activeQtyThreshold ? 'text-black dark:text-white font-bold' : 'text-black/60 dark:text-white/60 font-normal'}`}>
+                    <span>Més de {activeQtyThreshold} unitats = {priceTier2.toFixed(2).replace('.', ',')} €</span>
+                    {quantity > activeQtyThreshold && (
+                      <svg className="w-3 h-3 text-red-600 fill-current shrink-0 animate-fadeIn" viewBox="0 0 24 24">
+                        <polygon points="22,4 22,20 4,12" />
+                      </svg>
+                    )}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Quantitat i Observacions */}
+            <div className="space-y-3 pt-2">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+
+                {/* Quantitat */}
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-medium text-on-surface-variant uppercase font-mono">Quantitat:</span>
+                  <div className="flex items-center border border-outline/25 rounded bg-surface">
+                    <button
+                      type="button"
+                      onClick={() => setQuantity(Math.max(1, quantity - 1))}
+                      className="p-2 hover:bg-surface-container text-primary transition-colors cursor-pointer"
+                    >
+                      <Minus className="w-3.5 h-3.5" />
+                    </button>
+                    <span className="px-3 text-xs font-mono font-semibold text-primary">{quantity}</span>
+                    <button
+                      type="button"
+                      onClick={() => setQuantity(quantity + 1)}
+                      className="p-2 hover:bg-surface-container text-primary transition-colors cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Observacions individuals */}
+                <div className="flex-1">
+                  <input
+                    type="text"
+                    placeholder="Vols afegir res més?"
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    className="w-full bg-surface border border-outline/25 rounded px-3 py-2 text-xs text-primary outline-none focus:border-primary"
+                  />
+                </div>
+              </div>
+
+              {/* Termini de lliurament o En estoc */}
+              {Number(product.estocActual || 0) > 0 ? (
+                <div className="flex items-center gap-2 text-xs font-mono pt-1 text-emerald-700 dark:text-emerald-400">
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
+                  <span>En estoc: <strong className="font-bold">Lliurament immediat (24/48h)</strong></span>
+                </div>
+              ) : (
+                <div className="flex items-center gap-1.5 text-xs text-on-surface-variant font-mono pt-1">
+                  <Clock className="w-3.5 h-3.5 text-primary" />
+                  <span>Termini de lliurament: <strong>{product.terminiFabricacio || product.terminiLliurament || '3 - 5 dies feiners'}</strong></span>
+                </div>
+              )}
+
+              {/* Botó Afegir a la Cistella o Demanar Pressupost */}
+              <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-4">
+                {sched.isProperament ? (
+                  <div className="w-full sm:w-auto bg-indigo-950/80 text-indigo-200 border border-indigo-500/40 px-6 py-3.5 rounded font-body-md text-sm flex items-center justify-center gap-2.5 shadow-sm">
+                    <Clock className="w-4 h-4 text-indigo-400 shrink-0" />
+                    <span>Properament disponible ({sched.scheduledSummary || 'Llançament proper'})</span>
+                  </div>
+                ) : sched.isArxivat ? (
+                  <div className="w-full sm:w-auto bg-stone-900/80 text-stone-300 border border-stone-600/40 px-6 py-3.5 rounded font-body-md text-sm flex items-center justify-center gap-2.5 shadow-sm">
+                    <span>Edició fora de temporada</span>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleAdd}
+                    className="w-full sm:w-auto bg-primary text-on-primary px-8 py-3.5 rounded font-body-md text-sm hover:bg-primary-container transition-colors shadow-md flex items-center justify-center gap-2.5 cursor-pointer"
+                  >
+                    {isBudgetRequired ? (
+                      <>
+                        <img src="/images/icon-pressupost.png" alt="" className="w-5 h-5 object-contain brightness-0 invert shrink-0" />
+                        <span>Demanar pressupost</span>
+                      </>
+                    ) : (
+                      <>
+                        <img src="/images/icon-cistella.png" alt="" className="w-5 h-5 object-contain brightness-0 invert shrink-0" />
+                        <span>Afegir a la cistella</span>
+                      </>
+                    )}
+                  </button>
+                )}
+
+                {addedToast && (
+                  <span className="text-xs text-emerald-800 dark:text-emerald-300 font-semibold flex items-center gap-1 animate-fadeIn">
+                    <Check className="w-4 h-4" /> {isBudgetRequired ? 'Afegit a la sol·licitud de pressupost!' : 'Afegit a la teva cistella!'}
+                  </span>
+                )}
+              </div>
+
+              {/* Secció de Valoracions i Comentaris del Producte */}
+              <CommentsSection targetId={product.id} targetType="producte" targetTitol={product.nom} />
+            </div>
+          </>
+        )}
       </div>
     </article>
   );

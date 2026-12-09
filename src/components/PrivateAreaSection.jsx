@@ -983,6 +983,49 @@ export default function PrivateAreaSection({ setActiveTab }) {
   const [defaultAppTheme, setDefaultAppTheme] = useState(() => getDefaultTheme());
   const [themeSaveStatus, setThemeSaveStatus] = useState('');
 
+  // Mode Aparador (ocultar preus i compres al web públic, mantenint intactes els portals privats)
+  const [showcaseMode, setShowcaseMode] = useState(() => {
+    try {
+      return localStorage.getItem('minimmon_showcase_mode') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [showcaseSaveStatus, setShowcaseSaveStatus] = useState('');
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const unsub = onSnapshot(doc(db, "config", "storefront"), (snap) => {
+      const enabled = snap.exists() ? Boolean(snap.data()?.showcaseMode) : false;
+      setShowcaseMode(enabled);
+    });
+    return () => unsub();
+  }, [isAuthenticated]);
+
+  const handleSaveShowcaseMode = async (enabled) => {
+    const nextVal = Boolean(enabled);
+    setShowcaseMode(nextVal);
+    setShowcaseSaveStatus('Desant mode del web públic...');
+    try {
+      await setDoc(doc(db, "config", "storefront"), {
+        showcaseMode: nextVal,
+        updatedAt: serverTimestamp(),
+      }, { merge: true });
+      try {
+        localStorage.setItem('minimmon_showcase_mode', nextVal ? 'true' : 'false');
+      } catch {}
+      setShowcaseSaveStatus(
+        nextVal
+          ? '✓ Mode Aparador activat: preus i compres ocults al web públic (portals privats intactes).'
+          : '✓ Mode Catàleg Complet activat: preus i cistella visibles al web públic.'
+      );
+    } catch (err) {
+      console.error('Error desant Mode Aparador:', err);
+      setShowcaseSaveStatus('Error desant la configuració a Firestore');
+    }
+    setTimeout(() => setShowcaseSaveStatus(''), 5000);
+  };
+
   useEffect(() => {
     if (isAuthenticated && activeModule === 'config') {
       const unsub = onSnapshot(doc(db, "config", "theme"), (snap) => {
@@ -3597,12 +3640,23 @@ export default function PrivateAreaSection({ setActiveTab }) {
       {/* Top Header Bar */}
       <div className="bg-surface-container-lowest p-6 md:p-8 rounded-xl border border-outline/15 shadow-sm mb-8 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <div className="flex items-center gap-2 mb-1">
+          <div className="flex items-center gap-2 mb-1 flex-wrap">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
               Sessió Activa
             </span>
             <span className="text-xs text-on-surface-variant">· Firestore Online</span>
+            {showcaseMode && (
+              <button
+                type="button"
+                onClick={() => setActiveModule('config')}
+                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300 border border-amber-300/60 dark:border-amber-700/60 hover:bg-amber-200/80 transition-colors cursor-pointer"
+                title="El web públic té els preus i les compres ocults. Clica per gestionar-ho a Configuració."
+              >
+                <Eye className="w-3.5 h-3.5 shrink-0" />
+                <span>Mode Aparador actiu</span>
+              </button>
+            )}
           </div>
           <h1 className="font-serif text-2xl md:text-3xl text-primary font-semibold">
             Panell de Gestió
@@ -10916,6 +10970,90 @@ export default function PrivateAreaSection({ setActiveTab }) {
       {/* MODULE 4: CONFIGURACIÓ I SEGURETAT */}
       {activeModule === 'config' && (
         <div className="space-y-8 max-w-2xl">
+          {/* Targeta 0: Mode Aparador (Ocultar preus i compres al web públic) */}
+          <div className="bg-surface-container-lowest p-6 md:p-8 rounded-xl border border-primary/20 shadow-sm space-y-5">
+            <div>
+              <div className="flex items-center gap-2 mb-1">
+                <span className="px-2.5 py-0.5 bg-amber-500/15 text-amber-900 dark:text-amber-300 rounded text-xs font-mono font-semibold uppercase flex items-center gap-1.5">
+                  <Eye className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                  Visibilitat del Web Públic
+                </span>
+              </div>
+              <h2 className="font-serif text-xl font-semibold text-primary">Mode Aparador (sense preus ni compres)</h2>
+              <p className="text-sm text-on-surface-variant mt-1 leading-relaxed">
+                Activa aquesta opció per mostrar temporalment el web com un <strong>portafoli del taller</strong>: amaga preus, ofertes, cistella i botons de compra al web públic, mantenint intactes les fotos, descripcions, simuladors visuals i totes les dades a Firestore.
+              </p>
+              <p className="text-xs text-on-surface-variant/80 mt-1 italic">
+                * Els portals privats de clients (amb enllaç exclusiu) i el Panell de Gestió no es veuen afectats i continuen funcionant amb normalitat.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+              {/* Opció A: Catàleg Complet */}
+              <button
+                type="button"
+                onClick={() => handleSaveShowcaseMode(false)}
+                className={`p-4 rounded-xl border-2 text-left transition-all cursor-pointer relative flex flex-col justify-between gap-2 ${
+                  !showcaseMode
+                    ? 'border-emerald-600 bg-emerald-50/60 dark:bg-emerald-950/30 shadow-sm ring-2 ring-emerald-500/25'
+                    : 'border-outline/20 bg-surface hover:border-outline/40 hover:bg-surface-container'
+                }`}
+              >
+                <div className="flex items-center justify-between w-full gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-lg bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
+                      <ShoppingBag className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h3 className="font-bold text-sm text-primary">Catàleg Complet</h3>
+                      <span className="text-[11px] text-on-surface-variant">Preus, pressupost i cistella actius</span>
+                    </div>
+                  </div>
+                  {!showcaseMode && (
+                    <span className="w-6 h-6 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                      <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                    </span>
+                  )}
+                </div>
+              </button>
+
+              {/* Opció B: Mode Aparador */}
+              <button
+                type="button"
+                onClick={() => handleSaveShowcaseMode(true)}
+                className={`p-4 rounded-xl border-2 text-left transition-all cursor-pointer relative flex flex-col justify-between gap-2 ${
+                  showcaseMode
+                    ? 'border-amber-500 bg-amber-50/70 dark:bg-amber-950/30 shadow-sm ring-2 ring-amber-400/30'
+                    : 'border-outline/20 bg-surface hover:border-outline/40 hover:bg-surface-container'
+                }`}
+              >
+                <div className="flex items-center justify-between w-full gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-lg bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300 flex items-center justify-center shrink-0">
+                      <Eye className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h3 className="font-bold text-sm text-primary">Mode Aparador</h3>
+                      <span className="text-[11px] text-on-surface-variant">Sense preus ni cistella · Només mostra</span>
+                    </div>
+                  </div>
+                  {showcaseMode && (
+                    <span className="w-6 h-6 rounded-full bg-amber-500 text-white flex items-center justify-center shrink-0">
+                      <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                    </span>
+                  )}
+                </div>
+              </button>
+            </div>
+
+            {showcaseSaveStatus && (
+              <div className="p-3 bg-surface-container border border-primary/20 rounded-lg text-xs font-mono text-primary animate-fadeIn flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>{showcaseSaveStatus}</span>
+              </div>
+            )}
+          </div>
+
           {/* Targeta 1: Mode Visual per Defecte (Clar / Fosc) */}
           <div className="bg-surface-container-lowest p-6 md:p-8 rounded-xl border border-primary/20 shadow-sm space-y-5">
             <div>
